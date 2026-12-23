@@ -25,23 +25,25 @@
             background-color: var(--bg);
             color: var(--text);
             margin: 0;
-            padding: 16px;
-            font-size: 22px;
-            line-height: 1.5;
+            padding: 12px;
+            font-size: 20px;
+            line-height: 1.45;
+            overflow-x: hidden;
         }
 
         .container {
             max-width: 720px;
             margin: 0 auto;
+            width: 100%;
         }
 
         /* Kompakte Visitenkarte: Name, Handy und E-Mail in einer Zeile */
         .profile-banner {
             background: #0f172a;
             color: white;
-            padding: 14px 20px;
+            padding: 14px 16px;
             border-radius: 16px;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             box-shadow: 0 4px 10px rgba(0,0,0,0.12);
         }
 
@@ -50,25 +52,24 @@
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             margin-bottom: 10px;
         }
 
         .profile-name {
             margin: 0;
-            font-size: 20px;
+            font-size: 19px;
             font-weight: bold;
             display: flex;
             align-items: center;
-            gap: 8px;
-            white-space: nowrap;
+            gap: 6px;
         }
 
         .profile-contacts {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             font-size: 14px;
         }
 
@@ -76,20 +77,21 @@
             color: #60a5fa;
             text-decoration: none;
             font-weight: 500;
+            word-break: break-all;
         }
 
         .badges {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px;
         }
 
         .badge {
             background: #1e293b;
             border: 1px solid #334155;
-            padding: 4px 12px;
+            padding: 4px 10px;
             border-radius: 20px;
-            font-size: 13px;
+            font-size: 12.5px;
             color: #e2e8f0;
         }
 
@@ -97,20 +99,20 @@
         header {
             background: var(--primary);
             color: white;
-            padding: 18px;
+            padding: 16px;
             border-radius: 16px;
             text-align: center;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
         }
 
         header h1 {
             margin: 0;
-            font-size: 27px;
+            font-size: clamp(21px, 5.5vw, 27px);
         }
 
         header p {
             margin: 4px 0 0 0;
-            font-size: 17px;
+            font-size: 16px;
             opacity: 0.92;
         }
 
@@ -119,15 +121,16 @@
             background: var(--card-bg);
             border: 3px solid var(--primary);
             border-radius: 16px;
-            padding: 16px;
-            margin-bottom: 18px;
+            padding: 14px;
+            margin-bottom: 16px;
             text-align: center;
         }
 
         .btn-voice {
             width: 100%;
-            min-height: 80px;
-            font-size: 24px;
+            min-height: 76px;
+            padding: 12px;
+            font-size: clamp(20px, 5vw, 24px);
             font-weight: bold;
             border: none;
             border-radius: 14px;
@@ -151,19 +154,21 @@
         .assistant-box {
             background: #eff6ff;
             border-left: 6px solid var(--primary);
-            padding: 14px;
+            padding: 12px 14px;
             border-radius: 10px;
-            margin-top: 14px;
+            margin-top: 12px;
             text-align: left;
-            font-size: 22px;
+            font-size: clamp(18px, 4.5vw, 22px);
             font-weight: 500;
+            overflow-wrap: break-word;
         }
 
         .repeat-btn {
             width: 100%;
-            min-height: 58px;
+            min-height: 56px;
+            padding: 10px;
             margin-top: 12px;
-            font-size: 21px;
+            font-size: clamp(18px, 4.5vw, 21px);
             font-weight: bold;
             background: #ffffff;
             color: var(--primary);
@@ -177,24 +182,24 @@
             background: var(--card-bg);
             border: 3px solid var(--border);
             border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 18px;
+            padding: 16px;
+            margin-bottom: 16px;
         }
 
         .step-title {
-            font-size: 25px;
+            font-size: clamp(21px, 5.2vw, 25px);
             font-weight: bold;
             color: var(--primary);
-            margin: 0 0 16px 0;
+            margin: 0 0 14px 0;
             text-align: center;
         }
 
         .choice-btn {
             width: 100%;
-            min-height: 82px;
-            padding: 16px 20px;
-            margin-bottom: 14px;
-            font-size: 23px;
+            min-height: 80px;
+            padding: 14px 16px;
+            margin-bottom: 12px;
+            font-size: clamp(19px, 4.8vw, 23px);
             font-weight: bold;
             background: #ffffff;
             color: var(--text);
@@ -204,6 +209,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 10px;
             text-align: left;
         }
 
@@ -215,34 +221,65 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 48px;
-            height: 48px;
+            min-width: 44px;
+            width: 44px;
+            height: 44px;
             background: var(--primary);
             color: white;
             border-radius: 50%;
-            font-size: 24px;
-            margin-right: 16px;
+            font-size: 22px;
+            margin-right: 12px;
             flex-shrink: 0;
         }
 
         .btn-left {
             display: flex;
             align-items: center;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .service-info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
         }
 
         .price-tag {
             background: #e2e8f0;
-            padding: 6px 12px;
-            border-radius: 10px;
-            font-size: 20px;
+            color: #0f172a;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: clamp(16px, 4.2vw, 19px);
+            font-weight: bold;
+            display: inline-block;
+            align-self: flex-start;
             white-space: nowrap;
+        }
+
+        /* Auf größeren Bildschirmen (ab 540px) Preis rechts neben den Text setzen */
+        @media (min-width: 540px) {
+            .service-info {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+            }
+            .price-tag {
+                align-self: center;
+            }
         }
 
         .time-btn {
             width: 100%;
-            min-height: 76px;
+            min-height: 74px;
+            padding: 12px;
             margin-bottom: 12px;
-            font-size: 24px;
+            font-size: clamp(20px, 5vw, 24px);
             font-weight: bold;
             background: var(--accent-green);
             color: white;
@@ -253,9 +290,10 @@
 
         .nav-btn {
             width: 100%;
-            min-height: 60px;
+            min-height: 58px;
+            padding: 10px;
             margin-top: 8px;
-            font-size: 20px;
+            font-size: clamp(18px, 4.5vw, 20px);
             font-weight: bold;
             background: #e2e8f0;
             color: #1e293b;
@@ -271,35 +309,35 @@
         .summary-banner {
             background: #dcfce7;
             border: 2px solid var(--accent-green);
-            padding: 14px;
+            padding: 12px;
             border-radius: 12px;
-            margin-bottom: 16px;
-            font-size: 20px;
+            margin-bottom: 14px;
+            font-size: 19px;
             text-align: center;
         }
 
         details.info-panel {
             margin-top: 14px;
             background: #ffffff;
-            padding: 16px;
+            padding: 14px;
             border-radius: 14px;
             border: 2px solid #cbd5e1;
-            font-size: 17px;
+            font-size: 16px;
             line-height: 1.5;
         }
 
         details.info-panel summary {
             cursor: pointer;
             font-weight: bold;
-            font-size: 18px;
+            font-size: 17px;
             color: var(--primary);
         }
 
         .info-grid {
             display: grid;
             grid-template-columns: 1fr;
-            gap: 16px;
-            margin-top: 14px;
+            gap: 14px;
+            margin-top: 12px;
         }
 
         @media (min-width: 620px) {
@@ -312,18 +350,18 @@
             background: #f8fafc;
             border: 1px solid #e2e8f0;
             border-radius: 10px;
-            padding: 14px;
+            padding: 12px;
         }
 
         .info-box h3 {
             margin: 0 0 8px 0;
-            font-size: 17px;
+            font-size: 16px;
             color: #0f172a;
         }
 
         .info-box ul, .info-box ol {
             margin: 0;
-            padding-left: 20px;
+            padding-left: 18px;
         }
 
         .info-box li {
@@ -361,7 +399,7 @@
         <button id="recordBtn" class="btn-voice" onclick="toggleRecording()">
             🎙 Hier tippen &amp; sprechen
         </button>
-        <div id="status" style="font-size: 18px; color: #475569; margin-top: 8px; font-weight: bold;">
+        <div id="status" style="font-size: 17px; color: #475569; margin-top: 8px; font-weight: bold;">
             Tippen Sie auf den roten Knopf oder wählen Sie unten eine Nummer.
         </div>
 
@@ -405,7 +443,7 @@
         <h2 class="step-title">Schritt 3: Welcher Tag passt Ihnen?</h2>
         <div id="tageListe"></div>
 
-        <h3 style="font-size: 22px; text-align: center; margin: 18px 0 12px 0;" id="zeitenUeberschrift">
+        <h3 style="font-size: 21px; text-align: center; margin: 16px 0 12px 0;" id="zeitenUeberschrift">
             Freie Uhrzeiten (antippen zum Buchen):
         </h3>
         <div id="zeitenListe"></div>
@@ -416,7 +454,7 @@
     <!-- SCHRITT 4: BESTÄTIGUNG -->
     <div id="step4" class="step-card hidden" style="text-align: center;">
         <h2 class="step-title" style="color: var(--accent-green);">✅ Ihr Termin ist gebucht!</h2>
-        <p id="bestaetigungsText" style="font-size: 22px; font-weight: bold;"></p>
+        <p id="bestaetigungsText" style="font-size: 21px; font-weight: bold;"></p>
         <button class="choice-btn" style="justify-content: center; background: var(--primary); color: white;" onclick="neustart()">
             🔄 Neuen Termin vereinbaren
         </button>
@@ -519,9 +557,11 @@
             <button class="choice-btn" onclick="waehleLeistung('${item.name}')">
                 <span class="btn-left">
                     <span class="num-badge">${item.num}</span>
-                    <span>${item.name}</span>
+                    <span class="service-info">
+                        <span>${item.name}</span>
+                        <span class="price-tag">${item.preis}</span>
+                    </span>
                 </span>
-                <span class="price-tag">${item.preis}</span>
             </button>
         `).join('');
 
