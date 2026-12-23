@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Salon Schnittpunkt – Einfache Terminbuchung</title>
+    <title>Salon Schnittpunkt – KI-Sprach-Terminbuchung | Ivica Anic</title>
     <style>
         :root {
             --primary: #1e3a8a;
@@ -31,10 +31,60 @@
         }
 
         .container {
-            max-width: 650px;
+            max-width: 720px;
             margin: 0 auto;
         }
 
+        /* Visitenkarte (Portfolio-Header) */
+        .profile-banner {
+            background: #0f172a;
+            color: white;
+            padding: 18px 22px;
+            border-radius: 16px;
+            margin-bottom: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+        }
+
+        .profile-left h2 {
+            margin: 0 0 8px 0;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .badge {
+            background: #1e293b;
+            border: 1px solid #334155;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            color: #e2e8f0;
+        }
+
+        .profile-right {
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .profile-right a {
+            color: #60a5fa;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        /* App-Titel */
         header {
             background: var(--primary);
             color: white;
@@ -46,9 +96,16 @@
 
         header h1 {
             margin: 0;
-            font-size: 28px;
+            font-size: 27px;
         }
 
+        header p {
+            margin: 4px 0 0 0;
+            font-size: 17px;
+            opacity: 0.92;
+        }
+
+        /* Großer Sprechen-Knopf immer oben erreichbar */
         .voice-panel {
             background: var(--card-bg);
             border: 3px solid var(--primary);
@@ -106,6 +163,7 @@
             cursor: pointer;
         }
 
+        /* Schritt-Karte */
         .step-card {
             background: var(--card-bg);
             border: 3px solid var(--border);
@@ -211,23 +269,85 @@
             text-align: center;
         }
 
-        details {
-            margin-top: 24px;
+        /* Einklappbare Info-Boxen (stören ältere Kunden nicht, sind aber für Demos sofort da) */
+        details.info-panel {
+            margin-top: 14px;
             background: #ffffff;
-            padding: 14px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
+            padding: 16px;
+            border-radius: 14px;
+            border: 2px solid #cbd5e1;
+            font-size: 17px;
+            line-height: 1.5;
+        }
+
+        details.info-panel summary {
+            cursor: pointer;
+            font-weight: bold;
             font-size: 18px;
+            color: var(--primary);
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-top: 14px;
+        }
+
+        @media (min-width: 620px) {
+            .info-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .info-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px;
+        }
+
+        .info-box h3 {
+            margin: 0 0 8px 0;
+            font-size: 17px;
+            color: #0f172a;
+        }
+
+        .info-box ul, .info-box ol {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .info-box li {
+            margin-bottom: 6px;
         }
     </style>
 </head>
 <body>
 
 <div class="container">
+    <!-- PERSÖNLICHE VISITENKARTE -->
+    <div class="profile-banner">
+        <div class="profile-left">
+            <h2>👤 Ivica Anic</h2>
+            <div class="badges">
+                <span class="badge">25 Jahre Praxiserfahrung als Software-Ingenieur</span>
+                <span class="badge">3 Jahre Erfahrung als KI-Entwickler</span>
+            </div>
+        </div>
+        <div class="profile-right">
+            <div>📧 E-Mail: <a href="mailto:delfa.anic@gmail.com">delfa.anic@gmail.com</a></div>
+            <div>📱 Handy: <a href="tel:+4915235862002">+49 152 35862002</a></div>
+        </div>
+    </div>
+
+    <!-- APP-KOPF -->
     <header>
-        <h1>✂️ Salon Schnittpunkt</h1>
+        <h1>✂️ Salon Schnittpunkt – Sprach-Terminbuchung</h1>
+        <p>Barrierefreie KI-Terminvergabe per Sprache &amp; großen Tasten</p>
     </header>
 
+    <!-- IMMER SICHTBAR: SPRACHE & WIEDERHOLUNG -->
     <div class="voice-panel">
         <button id="recordBtn" class="btn-voice" onclick="toggleRecording()">
             🎙 Hier tippen &amp; sprechen
@@ -242,6 +362,7 @@
         </div>
     </div>
 
+    <!-- SCHRITT 1: DAMEN (1) ODER HERREN (2) -->
     <div id="step1" class="step-card">
         <h2 class="step-title">Schritt 1: Für wen ist der Termin?</h2>
         
@@ -262,12 +383,14 @@
         </button>
     </div>
 
+    <!-- SCHRITT 2: LEISTUNG WÄHLEN -->
     <div id="step2" class="step-card hidden">
         <h2 class="step-title" id="step2Title">Schritt 2: Was dürfen wir tun?</h2>
         <div id="leistungenListe"></div>
         <button class="nav-btn" onclick="geheZuSchritt(1)">⬅ Zurück zu Damen / Herren</button>
     </div>
 
+    <!-- SCHRITT 3: TAG & UHRZEIT WÄHLEN -->
     <div id="step3" class="step-card hidden">
         <div class="summary-banner" id="auswahlInfo"></div>
         <h2 class="step-title">Schritt 3: Welcher Tag passt Ihnen?</h2>
@@ -281,6 +404,7 @@
         <button class="nav-btn" onclick="geheZuSchritt(2)">⬅ Zurück zur Leistung</button>
     </div>
 
+    <!-- SCHRITT 4: BESTÄTIGUNG -->
     <div id="step4" class="step-card hidden" style="text-align: center;">
         <h2 class="step-title" style="color: var(--accent-green);">✅ Ihr Termin ist gebucht!</h2>
         <p id="bestaetigungsText" style="font-size: 22px; font-weight: bold;"></p>
@@ -289,8 +413,32 @@
         </button>
     </div>
 
-    <details>
-        <summary style="cursor: pointer; font-weight: bold;">📋 Demo-Info: Gespeicherte Termine anzeigen (<a href="/salon" target="_blank">Friseurin-Kalender öffnen</a>)</summary>
+    <!-- EINKLAPPBARE ERKLÄRUNG (FÜR DEMO & EINFACHE BEDIENUNG) -->
+    <details class="info-panel">
+        <summary>ℹ️ So funktioniert diese App (Einfach &amp; technisch erklärt)</summary>
+        <div class="info-grid">
+            <div class="info-box">
+                <h3>👋 So buchen Sie Ihren Termin (einfach erklärt):</h3>
+                <ol>
+                    <li><strong>Wie am Telefon:</strong> Wählen Sie <strong>1</strong> für Damen oder <strong>2</strong> für Herren – entweder per Fingertipp oder indem Sie auf den roten Knopf tippen und die Zahl sagen.</li>
+                    <li><strong>Vorlese-Hilfe:</strong> Die App liest jeden Schritt ruhig vor. Mit <strong>„Nochmal vorlesen“</strong> hören Sie die Ansage jederzeit erneut.</li>
+                    <li><strong>Uhrzeit antippen:</strong> Zum Schluss tippen Sie einfach auf eine freie grüne Uhrzeit – Ihr Termin ist sofort eingetragen.</li>
+                </ol>
+            </div>
+            <div class="info-box">
+                <h3>⚙️ Technik im Hintergrund (FastAPI + Gemini KI):</h3>
+                <ul>
+                    <li><strong>Spracherkennung (/transcribe):</strong> Wandelt gesprochene Zahlen oder ganze Sätze direkt in Text um.</li>
+                    <li><strong>Google Gemini KI:</strong> Versteht freie Wünsche (z. B. <em>„Morgen um 14 Uhr“</em>) und gleicht sie live mit den offenen Salon-Zeiten ab.</li>
+                    <li><strong>Live-Terminbuch:</strong> Gebuchte Termine werden sofort gespeichert und erscheinen live im <a href="/salon" target="_blank">Terminplan der Friseurin</a>.</li>
+                </ul>
+            </div>
+        </div>
+    </details>
+
+    <!-- DEMO-ANSICHT FÜR PRÄSENTATION -->
+    <details class="info-panel">
+        <summary>📋 Demo-Info: Gespeicherte Termine &amp; Friseurin-Ansicht (<a href="/salon" target="_blank">Kalender öffnen</a>)</summary>
         <ul id="gebuchteListe" style="padding-left: 20px; margin-top: 10px;"></ul>
     </details>
 </div>
