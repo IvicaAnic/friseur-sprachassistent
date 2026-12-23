@@ -35,27 +35,47 @@
             margin: 0 auto;
         }
 
-        /* Visitenkarte (Portfolio-Header) */
+        /* Kompakte Visitenkarte: Name, Handy und E-Mail in einer Zeile */
         .profile-banner {
             background: #0f172a;
             color: white;
-            padding: 18px 22px;
+            padding: 14px 20px;
             border-radius: 16px;
             margin-bottom: 16px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+        }
+
+        .profile-top-row {
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 14px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+            gap: 10px;
+            margin-bottom: 10px;
         }
 
-        .profile-left h2 {
-            margin: 0 0 8px 0;
-            font-size: 22px;
+        .profile-name {
+            margin: 0;
+            font-size: 20px;
+            font-weight: bold;
             display: flex;
             align-items: center;
             gap: 8px;
+            white-space: nowrap;
+        }
+
+        .profile-contacts {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+
+        .profile-contacts a {
+            color: #60a5fa;
+            text-decoration: none;
+            font-weight: 500;
         }
 
         .badges {
@@ -69,19 +89,8 @@
             border: 1px solid #334155;
             padding: 4px 12px;
             border-radius: 20px;
-            font-size: 14px;
+            font-size: 13px;
             color: #e2e8f0;
-        }
-
-        .profile-right {
-            font-size: 15px;
-            line-height: 1.6;
-        }
-
-        .profile-right a {
-            color: #60a5fa;
-            text-decoration: none;
-            font-weight: 500;
         }
 
         /* App-Titel */
@@ -269,7 +278,6 @@
             text-align: center;
         }
 
-        /* Einklappbare Info-Boxen (stören ältere Kunden nicht, sind aber für Demos sofort da) */
         details.info-panel {
             margin-top: 14px;
             background: #ffffff;
@@ -326,18 +334,19 @@
 <body>
 
 <div class="container">
-    <!-- PERSÖNLICHE VISITENKARTE -->
+    <!-- PERSÖNLICHE VISITENKARTE: NAME, HANDY UND E-MAIL IN EINER ZEILE -->
     <div class="profile-banner">
-        <div class="profile-left">
-            <h2>👤 Ivica Anic</h2>
-            <div class="badges">
-                <span class="badge">25 Jahre Praxiserfahrung als Software-Ingenieur</span>
-                <span class="badge">3 Jahre Erfahrung als KI-Entwickler</span>
+        <div class="profile-top-row">
+            <div class="profile-name">👤 Ivica Anic</div>
+            <div class="profile-contacts">
+                <span>📱 <a href="tel:+4915235862002">+49 152 35862002</a></span>
+                <span>•</span>
+                <span>📧 <a href="mailto:delfa.anic@gmail.com">delfa.anic@gmail.com</a></span>
             </div>
         </div>
-        <div class="profile-right">
-            <div>📧 E-Mail: <a href="mailto:delfa.anic@gmail.com">delfa.anic@gmail.com</a></div>
-            <div>📱 Handy: <a href="tel:+4915235862002">+49 152 35862002</a></div>
+        <div class="badges">
+            <span class="badge">25 Jahre Praxiserfahrung als Software-Ingenieur</span>
+            <span class="badge">3 Jahre Erfahrung als KI-Entwickler</span>
         </div>
     </div>
 
@@ -413,7 +422,7 @@
         </button>
     </div>
 
-    <!-- EINKLAPPBARE ERKLÄRUNG (FÜR DEMO & EINFACHE BEDIENUNG) -->
+    <!-- EINKLAPPBARE ERKLÄRUNG -->
     <details class="info-panel">
         <summary>ℹ️ So funktioniert diese App (Einfach &amp; technisch erklärt)</summary>
         <div class="info-grid">
