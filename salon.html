@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salon-Kalender – Übersicht für die Friseurin</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+            margin: 0;
+            padding: 20px;
+            font-size: 19px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        header {
+            background: #0f172a;
+            color: white;
+            padding: 20px;
+            border-radius: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        header h1 { margin: 0; font-size: 23px; }
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .nav-home-btn {
+            background: #15803d;
+            color: white;
+            text-decoration: none;
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 17px;
+            font-weight: bold;
+            display: inline-block;
+        }
+        .refresh-btn {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .day-card {
+            background: white;
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 18px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+            border-left: 6px solid #1e3a8a;
+        }
+        .day-title {
+            font-size: 21px;
+            font-weight: bold;
+            color: #1e3a8a;
+            margin: 0 0 12px 0;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+        .termin-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .termin-row:last-child { border-bottom: none; }
+        .time-badge {
+            background: #dbeafe;
+            color: #1e3a8a;
+            font-weight: bold;
+            padding: 6px 12px;
+            border-radius: 8px;
+            margin-right: 12px;
+        }
+        .del-btn {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>✂️ Salon-Terminplan (Friseurin-Ansicht)</h1>
+        <div class="header-actions">
+            <a href="/" class="nav-home-btn">⬅ Zurück zur Kunden-App</a>
+            <button class="refresh-btn" onclick="ladeTermine()">🔄 Aktualisieren</button>
+        </div>
+    </header>
+    <div id="kalenderContainer">Lade Termine...</div>
+</div>
+
+<script>
+    function formatDatum(iso) {
+        const [y, m, d] = iso.split('-');
+        return `${d}.${m}.${y}`;
+    }
+
+    async function ladeTermine() {
+        const res = await fetch('/daten');
+        const daten = await res.json();
+        const container = document.getElementById("kalenderContainer");
+
+        if (!daten.gebuchte_termine || daten.gebuchte_termine.length === 0) {
+            container.innerHTML = "<p>Aktuell liegen keine gebuchten Termine vor.</p>";
+            return;
+        }
+
+        const sortiert = [...daten.gebuchte_termine].sort((a, b) => 
+            (a.datum + a.uhrzeit).localeCompare(b.datum + b.uhrzeit)
+        );
+
+        const gruppen = {};
+        sortiert.forEach(t => {
+            if (!gruppen[t.datum]) gruppen[t.datum] = [];
+            gruppen[t.datum].push(t);
+        });
+
+        container.innerHTML = Object.keys(gruppen).map(datum => `
+            <div class="day-card">
+                <div class="day-title">📅 ${formatDatum(datum)}</div>
+                ${gruppen[datum].map(t => `
+                    <div class="termin-row">
+                        <div>
+                            <span class="time-badge">${t.uhrzeit} Uhr</span>
+                            <strong>${t.leistung}</strong> – <span>${t.kunde}</span>
+                        </div>
+                        <button class="del-btn" onclick="stornieren('${t.datum}', '${t.uhrzeit}')">Stornieren</button>
+                    </div>
+                `).join('')}
+            </div>
+        `).join('');
+    }
+
+    async function stornieren(datum, uhrzeit) {
+        if (!confirm(`Termin am ${formatDatum(datum)} um ${uhrzeit} Uhr wirklich löschen?`)) return;
+        await fetch(`/termin/${datum}/${uhrzeit}`, { method: 'DELETE' });
+        ladeTermine();
+    }
+
+    window.onload = ladeTermine;
+    setInterval(ladeTermine, 10000);
+</script>
+</body>
+</html>
