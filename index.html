@@ -251,15 +251,11 @@
     let state = {
         kategorie: "",
         leistung: "",
-        tag: "",
-        verlauf: []
+        tag: ""
     };
     let currentPromptText = "Guten Tag! Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.";
-
     let isRecording = false;
-    let audioContext, processor, input, globalStream;
-    let audioChunks = [];
-    let recordingTimeout;
+    let recognition = null;
 
     async function init() {
         const res = await fetch('/daten');
@@ -415,80 +411,99 @@
     }
 
     function resetApp() {
-        state = { kategorie: "", leistung: "", tag: "", verlauf: [] };
+        state = { kategorie: "", leistung: "", tag: "" };
         document.getElementById('heardText').innerText = "Tippen Sie auf den roten Knopf oder wählen Sie unten eine Nummer.";
         goToStep(1);
         updateAssistantMessage("Guten Tag! Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.");
     }
 
-    async function toggleRecording() {
-        if (isRecording) {
-            stopRecording();
-        } else {
-            startRecording();
+    // --- DIREKTE BROWSER-SPRACHERKENNUNG (WEB SPEECH API) ---
+    function toggleRecording() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            alert("Ihr Browser unterstützt leider keine direkte Spracherkennung. Bitte nutzen Sie Google Chrome oder Microsoft Edge.");
+            return;
         }
-    }
 
-    async function startRecording() {
+        if (isRecording && recognition) {
+            recognition.stop();
+            return;
+        }
+
         window.speechSynthesis.cancel();
-        try {
-            globalStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-            input = audioContext.createMediaStreamSource(globalStream);
-            processor = audioContext.createScriptProcessor(4096, 1, 1);
-            audioChunks = [];
-            
-            processor.onaudioprocess = (e) => {
-                if (!isRecording) return;
-                audioChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
-            };
-            
-            input.connect(processor);
-            processor.connect(audioContext.destination);
-            
+        recognition = new SpeechRecognition();
+        recognition.lang = 'de-DE';
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        let finalTranscript = '';
+
+        recognition.onstart = () => {
             isRecording = true;
             const btn = document.getElementById('micBtn');
             btn.classList.add('recording');
-            btn.innerText = "⏹ Ich höre zu... (Tippen zum Senden)";
+            btn.innerText = "⏹ Ich höre zu... Bitte sprechen";
             document.getElementById('heardText').innerText = "Bitte sprechen Sie jetzt...";
+        };
+
+        recognition.onresult = (event) => {
+            let interimTranscript = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) {
+                    finalTranscript += event.results[i][0].transcript;
+                } else {
+                    interimTranscript += event.results[i][0].transcript;
+                }
+            }
+            const anzeige = finalTranscript || interimTranscript;
+            if (anzeige) {
+                document.getElementById('heardText').innerText = `Verstanden: „${anzeige}“`;
+            }
+        };
+
+        recognition.onerror = (event) => {
+            isRecording = false;
+            const btn = document.getElementById('micBtn');
+            btn.classList.remove('recording');
+            btn.innerText = "🎙 Hier tippen & sprechen";
+            if (event.error === 'no-speech') {
+                document.getElementById('heardText').innerText = "Keine Sprache gehört. Bitte noch einmal tippen und sprechen.";
+            } else {
+                document.getElementById('heardText').innerText = "Mikrofon-Hinweis: " + event.error;
+            }
+        };
+
+        recognition.onend = async () => {
+            isRecording = false;
+            const btn = document.getElementById('micBtn');
+            btn.classList.remove('recording');
             
-            recordingTimeout = setTimeout(() => {
-                if (isRecording) stopRecording();
-            }, 5500);
-        } catch (err) {
-            alert("Mikrofonzugriff nicht möglich: " + err);
-        }
+            const textToSend = finalTranscript.trim();
+            if (!textToSend) {
+                btn.innerText = "🎙 Hier tippen & sprechen";
+                return;
+            }
+
+            btn.innerText = "⏳ Einen Moment, ich prüfe...";
+            await sendTextToBackend(textToSend);
+            btn.innerText = "🎙 Hier tippen & sprechen";
+        };
+
+        recognition.start();
     }
 
-    async function stopRecording() {
-        if (!isRecording) return;
-        isRecording = false;
-        clearTimeout(recordingTimeout);
-        
-        const btn = document.getElementById('micBtn');
-        btn.classList.remove('recording');
-        btn.innerText = "⏳ Einen Moment, ich prüfe...";
-        
-        processor.disconnect();
-        input.disconnect();
-        globalStream.getTracks().forEach(t => t.stop());
-        
-        const wavBlob = encodeWAV(audioChunks, 16000);
-        const formData = new FormData();
-        formData.append("file", wavBlob, "sprachbefehl.wav");
-        formData.append("kontext", buildKontextString());
-        
+    async function sendTextToBackend(frageText) {
         try {
-            const res = await fetch('/transcribe', { method: 'POST', body: formData });
+            const res = await fetch('/ask-text', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    frage: frageText,
+                    kontext: buildKontextString()
+                })
+            });
             const data = await res.json();
-            
-            btn.innerText = "🎙 Hier tippen & sprechen";
-            if (data.text) {
-                document.getElementById('heardText').innerText = `Verstanden: „${data.text}“`;
-            } else {
-                document.getElementById('heardText').innerText = "Keine Sprache erkannt.";
-            }
-            
+
             if (data.ui_data) {
                 if (data.ui_data.kategorie && data.ui_data.kategorie !== state.kategorie) {
                     selectCategory(data.ui_data.kategorie, true);
@@ -506,51 +521,13 @@
                     goToStep(4);
                 }
             }
-            
+
             if (data.answer) {
                 updateAssistantMessage(data.answer);
             }
         } catch (err) {
-            btn.innerText = "🎙 Hier tippen & sprechen";
             updateAssistantMessage("Es gab einen Verbindungsfehler. Bitte versuchen Sie es noch einmal.");
         }
-    }
-
-    function encodeWAV(chunks, sampleRate) {
-        let totalLength = chunks.reduce((acc, c) => acc + c.length, 0);
-        let samples = new Float32Array(totalLength);
-        let offset = 0;
-        for (let c of chunks) {
-            samples.set(c, offset);
-            offset += c.length;
-        }
-        const buffer = new ArrayBuffer(44 + samples.length * 2);
-        const view = new DataView(buffer);
-        
-        const writeString = (off, str) => {
-            for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
-        };
-        
-        writeString(0, 'RIFF');
-        view.setUint32(4, 36 + samples.length * 2, true);
-        writeString(8, 'WAVE');
-        writeString(12, 'fmt ');
-        view.setUint32(16, 16, true);
-        view.setUint16(20, 1, true);
-        view.setUint16(22, 1, true);
-        view.setUint32(24, sampleRate, true);
-        view.setUint32(28, sampleRate * 2, true);
-        view.setUint16(32, 2, true);
-        view.setUint16(34, 16, true);
-        writeString(36, 'data');
-        view.setUint32(40, samples.length * 2, true);
-        
-        let idx = 44;
-        for (let i = 0; i < samples.length; i++, idx += 2) {
-            let s = Math.max(-1, Math.min(1, samples[i]));
-            view.setInt16(idx, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-        }
-        return new Blob([buffer], { type: 'audio/wav' });
     }
 </script>
 </body>
