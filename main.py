@@ -157,7 +157,7 @@ def formatiere_tag_lesbar(datum_iso: str) -> str:
     except Exception:
         return datum_iso
 
-# --- 4. SCHNELL-ERKENNUNG (INKL. KUNDENNAMEN-SCHRITT) ---
+# --- 4. SCHNELL-ERKENNUNG (INKL. TYPISCHER SPRACHERKENNUNGS-VERHÖRER) ---
 
 def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
     text = anfrage.frage.strip().lower()
@@ -212,23 +212,26 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
             }
         }
 
-    # 1. Leistung im Text prüfen
-    if any(k in text for k in ["damenhaarschnitt", "damen haarschnitt", "föhnen", "föhn", "tränen"]):
+    # 1. Leistung im Text prüfen (inkl. akustischer Verhörer)
+    if any(k in text for k in [
+        "damenhaarschnitt", "damen haarschnitt", "föhnen", "föhn", "fönen",
+        "tränen", "zähnen", "söhnen", "tönen", "stöhnen", "frönen"
+    ]):
         leistung = "Damenhaarschnitt & Föhnen"
         kat = "Damen"
-    elif any(k in text for k in ["färben", "farbe"]):
+    elif any(k in text for k in ["färben", "farbe", "erben", "werben", "sterben", "schneiden"]):
         leistung = "Färben & Schneiden"
         kat = "Damen"
-    elif any(k in text for k in ["waschen", "legen"]):
+    elif any(k in text for k in ["waschen", "legen", "flaschen", "taschen", "naschen", "pflegen", "regen"]):
         leistung = "Waschen & Legen"
         kat = "Damen"
-    elif any(k in text for k in ["herrenhaarschnitt", "herren haarschnitt"]) and "bart" in text:
+    elif any(k in text for k in ["herrenhaarschnitt", "herren haarschnitt", "ehrenhaarschnitt"]) and any(b in text for b in ["bart", "bad", "part", "fahrt"]):
         leistung = "Herrenhaarschnitt & Bartpflege"
         kat = "Herren"
-    elif any(k in text for k in ["herrenhaarschnitt", "herren haarschnitt", "männerschnitt"]):
+    elif any(k in text for k in ["herrenhaarschnitt", "herren haarschnitt", "ehrenhaarschnitt", "männerschnitt"]):
         leistung = "Herrenhaarschnitt"
         kat = "Herren"
-    elif "bart" in text:
+    elif any(b in text for b in ["bartpflege", "bart", "badpflege", "partpflege"]):
         leistung = "Bartpflege"
         kat = "Herren"
 
@@ -243,9 +246,9 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
 
     # Kategorie-Erkennung (1 / Damen, 2 / Herren) falls noch offen
     if not kat and not leistung:
-        if re.search(r"(1|eins|damen|frau|frauen)", text):
+        if re.search(r"(1|eins|damen|dame|frau|frauen)", text):
             kat = "Damen"
-        elif re.search(r"(2|zwei|herren|mann|männer)", text):
+        elif re.search(r"(2|zwei|herren|herr|ehren|mann|männer)", text):
             kat = "Herren"
 
     # 2. Datum & Uhrzeit im Text prüfen
@@ -421,7 +424,7 @@ Aktuelle Terminübersicht (nächste 7 Tage):
 {chr(10).join(kalender_status)}
 
 Deine Aufgaben:
-1. Analysiere die neue Aussage des Kunden: "{user_text}".
+1. Analysiere die neue Aussage des Kunden: "{user_text}" (beachte auch mögliche Spracherkennungsfehler wie "Zähnen" statt "Föhnen").
 2. WICHTIG: Wenn ein Feld noch nicht bekannt ist, gib einen LEEREN STRING "" zurück (NIEMALS "noch offen" oder "unbekannt").
 3. Übernimm bereits bekannte Werte aus dem Gesprächsstand, falls der Kunde sie nicht ändert.
 4. Wenn Leistung und Tag klar sind, schlage in 'antwort_text' maximal 3 freie Uhrzeiten vor und liste dieselben Uhrzeiten in 'vorgeschlagene_zeiten' (z.B. ["09:00", "11:00"]).
