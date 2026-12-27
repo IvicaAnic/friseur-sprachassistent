@@ -13,6 +13,7 @@
         .header h1 { margin: 0 0 6px 0; font-size: 1.55rem; }
         .header p { margin: 0; font-size: 0.98rem; opacity: 0.9; }
         .card { background: white; border: 2px solid #cbd5e1; border-radius: 16px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .pattern-hint { background: #fef9c3; border: 2px solid #eab308; color: #713f12; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 1.02rem; font-weight: 700; text-align: center; }
         .mic-btn { width: 100%; background: #c81e1e; color: white; border: none; border-radius: 12px; padding: 20px; font-size: 1.35rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background 0.2s, transform 0.1s; }
         .mic-btn:hover { background: #b91c1c; }
         .mic-btn.recording { background: #047857; animation: pulse 1.2s infinite; }
@@ -64,6 +65,7 @@
     </div>
 
     <div class="card">
+        <div id="patternHint" class="pattern-hint">💡 Beispiel: Sagen Sie „1“ für Damen oder „2“ für Herren</div>
         <button id="micBtn" class="mic-btn" type="button" onclick="toggleSpeech()">
             <span id="micIcon">🎤</span> <span id="micLabel">Hier tippen &amp; sprechen</span>
         </button>
@@ -95,16 +97,29 @@
             <button class="back-btn" type="button" onclick="goToStep(1)">← Zurück zu Damen / Herren</button>
         </div>
 
-        <!-- SCHRITT 3: Tag & Uhrzeit -->
-        <div id="step3" class="hidden">
-            <div><span id="chosenServiceBadge" class="selected-pill"></span></div>
-            <h2 class="step-title">Schritt 3: Welcher Tag &amp; welche Uhrzeit?</h2>
+        <!-- SCHRITT 3a: Nur Tag -->
+        <div id="step3a" class="hidden">
+            <div><span id="chosenServiceBadgeDay" class="selected-pill"></span></div>
+            <h2 class="step-title">Schritt 3a: Welcher Tag passt Ihnen?</h2>
+            <p style="font-size:1.02rem; color:#334155; text-align:center; margin-bottom:14px;">
+                Sprechen Sie nur den Tag (z. B. <strong>„Morgen“</strong> oder <strong>„Samstag“</strong>) – oder tippen Sie unten:
+            </p>
             <div id="daysGrid" class="day-grid"></div>
-            <div id="timesSection" class="hidden">
-                <p style="font-weight:700; margin-bottom:8px;">Freie Uhrzeiten (antippen oder sprechen):</p>
-                <div id="timesGrid" class="time-grid"></div>
-            </div>
             <button class="back-btn" type="button" onclick="goToStep(2)">← Zurück zur Leistung</button>
+        </div>
+
+        <!-- SCHRITT 3b: Nur Uhrzeit -->
+        <div id="step3b" class="hidden">
+            <div>
+                <span id="chosenServiceBadgeTime" class="selected-pill"></span>
+                <span id="chosenDayBadgeTime" class="selected-pill"></span>
+            </div>
+            <h2 class="step-title">Schritt 3b: Welche Uhrzeit passt Ihnen?</h2>
+            <p style="font-size:1.02rem; color:#334155; text-align:center; margin-bottom:14px;">
+                Sprechen Sie nur die Uhrzeit (z. B. <strong>„14 Uhr“</strong>) – oder tippen Sie auf eine grüne Taste:
+            </p>
+            <div id="timesGrid" class="time-grid"></div>
+            <button class="back-btn" type="button" onclick="goToStep('3a')">← Anderen Tag wählen</button>
         </div>
 
         <!-- SCHRITT 4: Kundenname -->
@@ -119,7 +134,7 @@
             </p>
             <input type="text" id="customerNameInput" class="name-input" placeholder="z. B. Frau Müller oder Herr Weber" onkeydown="if(event.key==='Enter') confirmBookingWithName()">
             <button class="confirm-btn" type="button" onclick="confirmBookingWithName()">✔ Termin jetzt verbindlich buchen</button>
-            <button class="back-btn" type="button" onclick="goToStep(3)">← Zurück zu Tag &amp; Uhrzeit</button>
+            <button class="back-btn" type="button" onclick="goToStep('3b')">← Zurück zur Uhrzeit</button>
         </div>
 
         <!-- SCHRITT 5: Bestätigung -->
@@ -137,16 +152,16 @@
         <div class="info-content">
             <h3>👋 So buchen Sie Ihren Termin (einfach erklärt):</h3>
             <ol>
-                <li><strong>Wie am Telefon:</strong> Wählen Sie <strong>1 für Damen</strong> oder <strong>2 für Herren</strong> – entweder per Fingertipp oder indem Sie auf den roten Knopf tippen, Ihren Wunsch aussprechen und danach auf <strong>„Fertig – Jetzt senden“</strong> tippen.</li>
-                <li><strong>Leistung &amp; Uhrzeit wählen:</strong> Nennen oder tippen Sie Ihre gewünschte Behandlung, den Tag und die Uhrzeit (z. B. <em>„Morgen um 12 Uhr“</em>).</li>
+                <li><strong>Wie am Telefon:</strong> Wählen Sie <strong>1 für Damen</strong> oder <strong>2 für Herren</strong> – per Fingertipp oder Sprache.</li>
+                <li><strong>Erst Tag, dann Uhrzeit (mit Sprach-Muster):</strong> Damit die Spracherkennung keine Zahlen verwechselt, fragt der Assistent zuerst nur nach dem <strong>Tag</strong> (z. B. <em>„Morgen“</em>) und danach nur nach der <strong>Uhrzeit</strong> (z. B. <em>„14 Uhr“</em>).</li>
                 <li><strong>Namen nennen &amp; fertig:</strong> Sagen oder tippen Sie zum Schluss Ihren Namen, damit der Salon Ihren Termin fest eintragen kann.</li>
             </ol>
 
             <h3>⚙️ Technische Architektur (für Interessierte):</h3>
             <ul>
                 <li><strong>Backend &amp; API:</strong> Entwickelt mit Python und <strong>FastAPI</strong>. Die App verarbeitet sowohl natürliche Sprache als auch klassische Touch-Eingaben synchron über REST-Endpunkte (<code>/ask-text</code>, <code>/transcribe</code>, <code>/buchen</code>).</li>
-                <li><strong>Hybride Spracherkennung:</strong> Unterstützt die Browser-eigene Web Speech API (Chrome, Safari, Edge) sowie einen automatischen WAV-Mikrofon-Fallback auf <code>/transcribe</code> für Browser wie Firefox.</li>
-                <li><strong>Live-Terminkalender:</strong> Alle gebuchten Termine werden in Echtzeit geprüft und sind parallel in der <a href="/salon" style="color:#1e296b; font-weight:700;">Salon-Ansicht</a> sichtbar.</li>
+                <li><strong>Getrennte Schritt-Validierung (3a / 3b):</strong> In Schritt <code>3a</code> wertet das Backend ausschließlich Tage aus (Uhrzeit-Zahlen wie <code>28.12</code> werden ignoriert). In Schritt <code>3b</code> sucht es ausschließlich nach Uhrzeiten.</li>
+                <li><strong>Hybride Spracherkennung:</strong> Unterstützt die Browser-eigene Web Speech API (Chrome, Safari, Edge) sowie einen automatischen WAV-Mikrofon-Fallback auf <code>/transcribe</code>.</li>
             </ul>
         </div>
     </details>
@@ -155,7 +170,7 @@
 <script>
     let salonData = { oeffnungszeiten: [], leistungen: [], gebuchte_termine: [] };
     let state = {
-        step: 1,
+        step: "1",
         category: "",
         service: "",
         day: "",
@@ -206,23 +221,47 @@
         if (autoSpeak) speakText(text);
     }
 
-    function goToStep(stepNum) {
-        state.step = stepNum;
-        ["step1", "step2", "step3", "step4", "step5"].forEach((id, idx) => {
-            document.getElementById(id).classList.toggle("hidden", (idx + 1) !== stepNum);
+    function setPatternHint(text) {
+        const el = document.getElementById("patternHint");
+        if (el) el.textContent = text;
+    }
+
+    function goToStep(stepId) {
+        state.step = String(stepId);
+        const mapping = {
+            "1": "step1",
+            "2": "step2",
+            "3a": "step3a",
+            "3b": "step3b",
+            "4": "step4",
+            "5": "step5"
+        };
+        Object.entries(mapping).forEach(([key, elId]) => {
+            document.getElementById(elId).classList.toggle("hidden", key !== state.step);
         });
 
-        if (stepNum === 1) {
+        if (state.step === "1") {
+            setPatternHint("💡 Beispiel: Sagen Sie „1“ für Damen oder „2“ für Herren");
             setAssistantMessage("Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.");
-        } else if (stepNum === 2) {
+        } else if (state.step === "2") {
+            setPatternHint("💡 Beispiel: Sagen Sie „3“, „4“ oder „5“ – oder den Namen der Leistung");
             renderServices();
-        } else if (stepNum === 3) {
-            document.getElementById("chosenServiceBadge").textContent = "Gewählt: " + state.service;
+        } else if (state.step === "3a") {
+            document.getElementById("chosenServiceBadgeDay").textContent = "Gewählt: " + state.service;
+            setPatternHint("💡 Beispiel: Sagen Sie „Morgen“, „Montag“ oder „Samstag“");
             renderDays();
-        } else if (stepNum === 4) {
+        } else if (state.step === "3b") {
+            document.getElementById("chosenServiceBadgeTime").textContent = state.service;
+            document.getElementById("chosenDayBadgeTime").textContent = formatDayShort(state.day);
+            setPatternHint("💡 Beispiel: Sagen Sie „12 Uhr“ oder „14 Uhr“");
+            renderTimes(state.day);
+        } else if (state.step === "4") {
             document.getElementById("summaryServiceBadge").textContent = state.service;
             document.getElementById("summaryDateTimeBadge").textContent = formatDayShort(state.day) + " um " + state.time + " Uhr";
             document.getElementById("customerNameInput").value = "";
+            setPatternHint("💡 Beispiel: Sagen Sie „Frau Müller“ oder „Herr Weber“");
+        } else if (state.step === "5") {
+            setPatternHint("✅ Ihr Termin wurde erfolgreich gespeichert!");
         }
     }
 
@@ -231,13 +270,13 @@
         state.service = "";
         state.day = "";
         state.time = "";
-        goToStep(2);
+        goToStep("2");
         if (customPrompt) {
             setAssistantMessage(customPrompt);
         } else if (cat === "Damen") {
-            setAssistantMessage("Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt & Föhnen, Nummer 4 für Färben & Schneiden, Nummer 5 für Waschen & Legen.");
+            setAssistantMessage("Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt und Föhnen, Nummer 4 für Färben und Schneiden, oder Nummer 5 für Waschen und Legen.");
         } else {
-            setAssistantMessage("Sie haben Herren gewählt. Bitte wählen Sie jetzt: Nummer 3 für Herrenhaarschnitt, Nummer 4 für Herrenhaarschnitt & Bartpflege, Nummer 5 für Bartpflege.");
+            setAssistantMessage("Sie haben Herren gewählt. Bitte wählen Sie jetzt: Nummer 3 für Herrenhaarschnitt, Nummer 4 für Herrenhaarschnitt und Bartpflege, oder Nummer 5 für Bartpflege.");
         }
     }
 
@@ -269,11 +308,13 @@
 
     function selectService(serviceName, customPrompt = null) {
         state.service = serviceName;
+        state.day = "";
+        state.time = "";
         if (!state.category) {
             state.category = (serviceName.includes("Herren") || serviceName.includes("Bart")) ? "Herren" : "Damen";
         }
-        goToStep(3);
-        setAssistantMessage(customPrompt || `Sie haben ${serviceName} gewählt. Welcher Tag und welche Uhrzeit passen Ihnen?`);
+        goToStep("3a");
+        setAssistantMessage(customPrompt || `Sie haben ${serviceName} gewählt. Welcher Tag passt Ihnen? Sagen Sie zum Beispiel: Morgen, Montag oder Samstag – oder tippen Sie unten auf den Tag.`);
     }
 
     function formatDayShort(iso) {
@@ -304,28 +345,32 @@
             btn.onclick = () => selectDay(iso);
             grid.appendChild(btn);
         }
-
-        if (isValidIsoDate(state.day)) {
-            renderTimes(state.day);
-        } else {
-            document.getElementById("timesSection").classList.add("hidden");
-        }
     }
 
-    function selectDay(isoDate, customPrompt = null) {
+    function getFreeTimesForDay(isoDate) {
+        const booked = salonData.gebuchte_termine
+            .filter(t => t.datum === isoDate)
+            .map(t => t.uhrzeit);
+        return salonData.oeffnungszeiten.filter(z => !booked.includes(z));
+    }
+
+    function selectDay(isoDate, customPrompt = null, suggestedTimes = null) {
         state.day = isoDate;
         state.time = "";
-        renderDays();
-        renderTimes(isoDate);
+        goToStep("3b");
+        const free = renderTimes(isoDate, suggestedTimes);
         if (customPrompt) {
             setAssistantMessage(customPrompt);
+        } else if (free.length > 0) {
+            const beispiele = free.slice(0, 2).map(t => `${parseInt(t, 10)} Uhr`).join(" oder ");
+            const liste = free.slice(0, 4).map(t => `${parseInt(t, 10)} Uhr`).join(", ");
+            setAssistantMessage(`Am ${formatDayShort(isoDate)} sind noch frei: ${liste}. Sagen Sie zum Beispiel: ${beispiele} – oder tippen Sie auf die grüne Taste.`);
         } else {
-            setAssistantMessage(`Welche Uhrzeit am ${formatDayShort(isoDate)} passt Ihnen? Tippen oder sagen Sie die gewünschte Stunde.`);
+            setAssistantMessage(`Am ${formatDayShort(isoDate)} sind leider keine Termine mehr frei. Bitte wählen Sie einen anderen Tag.`);
         }
     }
 
     function renderTimes(isoDate, suggestedTimes = null) {
-        const section = document.getElementById("timesSection");
         const grid = document.getElementById("timesGrid");
         grid.innerHTML = "";
 
@@ -335,12 +380,17 @@
 
         const free = (suggestedTimes && suggestedTimes.length > 0)
             ? suggestedTimes.filter(z => !booked.includes(z))
-            : salonData.oeffnungszeiten.filter(z => !booked.includes(z));
+            : getFreeTimesForDay(isoDate);
 
-        section.classList.remove("hidden");
         if (free.length === 0) {
-            grid.innerHTML = "<p style='grid-column:1/-1; color:#b91c1c; font-weight:700;'>An diesem Tag sind leider keine Termine mehr frei.</p>";
-            return;
+            grid.innerHTML = "<p style='grid-column:1/-1; color:#b91c1c; font-weight:700; text-align:center;'>An diesem Tag sind leider keine Termine mehr frei.</p>";
+            return free;
+        }
+
+        if (free.length >= 2) {
+            setPatternHint(`💡 Beispiel: Sagen Sie „${parseInt(free[0], 10)} Uhr“ oder „${parseInt(free[1], 10)} Uhr“`);
+        } else {
+            setPatternHint(`💡 Beispiel: Sagen Sie „${parseInt(free[0], 10)} Uhr“`);
         }
 
         free.forEach(time => {
@@ -351,12 +401,13 @@
             btn.onclick = () => selectTimeAndAskName(time);
             grid.appendChild(btn);
         });
+        return free;
     }
 
     function selectTimeAndAskName(timeStr, customPrompt = null) {
         state.time = timeStr;
-        goToStep(4);
-        setAssistantMessage(customPrompt || `Sehr gerne, ${state.service} am ${formatDayShort(state.day)} um ${timeStr} Uhr ist frei. Auf welchen Namen darf ich den Termin eintragen?`);
+        goToStep("4");
+        setAssistantMessage(customPrompt || `Sehr gerne, ${state.service} am ${formatDayShort(state.day)} um ${timeStr} Uhr ist frei. Auf welchen Namen darf ich den Termin eintragen? Sagen Sie zum Beispiel: Frau Müller.`);
     }
 
     async function confirmBookingWithName() {
@@ -379,17 +430,17 @@
         setAssistantMessage(data.answer);
         if (data.status === "ok") {
             document.getElementById("bookingConfirmation").textContent = data.answer;
-            goToStep(5);
+            goToStep("5");
         }
     }
 
     function resetAll() {
-        state = { step: 1, category: "", service: "", day: "", time: "", customerName: "" };
+        state = { step: "1", category: "", service: "", day: "", time: "", customerName: "" };
         document.getElementById("recognizedDisplay").textContent = "";
-        goToStep(1);
+        goToStep("1");
     }
 
-    // --- MANUELLE START/STOPP-SPRACHERKENNUNG (Wartet bis der Nutzer erneut tippt!) ---
+    // --- MANUELLE START/STOPP-SPRACHERKENNUNG ---
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isRecording = false;
@@ -441,7 +492,6 @@
         };
 
         recognition.onend = async () => {
-            // Wenn der Browser nach einer Sprechpause selbst stoppt, aber der Nutzer noch nicht geklickt hat: sofort weiterhören!
             if (isRecording && !userStoppedManually) {
                 try {
                     recognition.start();
@@ -602,7 +652,7 @@
             await loadData();
             setAssistantMessage(data.answer);
             document.getElementById("bookingConfirmation").textContent = data.answer;
-            goToStep(5);
+            goToStep("5");
             return;
         }
 
@@ -621,13 +671,13 @@
             return;
         }
 
+        if (state.service && isValidIsoDate(state.day)) {
+            selectDay(state.day, data.answer, ui.freie_zeiten);
+            return;
+        }
+
         if (state.service) {
-            goToStep(3);
-            if (isValidIsoDate(state.day)) {
-                renderDays();
-                renderTimes(state.day, ui.freie_zeiten);
-            }
-            setAssistantMessage(data.answer);
+            selectService(state.service, data.answer);
             return;
         }
 
