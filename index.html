@@ -51,17 +51,108 @@
         .info-content ol, .info-content ul { padding-left: 20px; margin: 0 0 12px 0; }
         .info-content li { margin-bottom: 6px; }
         .hidden { display: none !important; }
+
+        /* Entwickler-Profilkarte */
+        .profile-card {
+            background: #172033;
+            color: #e2e8f0;
+            border: 1px solid #2b3a55;
+            border-radius: 16px;
+            padding: 22px 20px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+        }
+        .profile-name {
+            margin: 0 0 6px 0;
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+        .profile-subtitle {
+            margin: 0 0 10px 0;
+            font-size: 0.96rem;
+            font-weight: 600;
+            color: #93c5fd;
+        }
+        .profile-contact {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 14px;
+            font-size: 0.94rem;
+            color: #e2e8f0;
+        }
+        .profile-contact a {
+            color: #e2e8f0;
+            text-decoration: none;
+        }
+        .profile-contact a:hover {
+            color: #93c5fd;
+            text-decoration: underline;
+        }
+        .profile-bio {
+            margin: 0 0 14px 0;
+            font-size: 0.93rem;
+            line-height: 1.55;
+            color: #cbd5e1;
+        }
+        .profile-bio strong {
+            color: #ffffff;
+        }
+        .profile-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .profile-tag {
+            background: #1e2d45;
+            border: 1px solid #335075;
+            color: #cbd5e1;
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .profile-tag.highlight {
+            border-color: #3b82f6;
+            color: #e0f2fe;
+        }
+        .availability-badge {
+            display: inline-block;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid #10b981;
+            color: #6ee7b7;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+        .product-offer {
+            background: rgba(30, 58, 138, 0.25);
+            border: 1px solid #2563eb;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.9rem;
+            line-height: 1.48;
+            color: #dbeafe;
+        }
+        .product-offer strong {
+            color: #ffffff;
+        }
     </style>
 </head>
 <body>
 <div class="container">
     <div class="dev-bar">
-        Entwickelt mit Python, FastAPI &amp; KI · <a href="/salon" style="color:#1e296b; font-weight:700;">Zur Salon-Kalenderansicht →</a>
+        Entwickelt mit Python, FastAPI &amp; <strong>Google Gemini</strong> · <a href="/salon" style="color:#1e296b; font-weight:700;">Zur Salon-Kalenderansicht →</a>
     </div>
 
     <div class="header">
         <h1>✂ Salon Schnittpunkt – Sprach-Terminbuchung</h1>
-        <p>Barrierefreie KI-Terminvergabe per Sprache &amp; großen Tasten</p>
+        <p>Google Gemini · Barrierefreie KI-Terminvergabe per Sprache &amp; großen Tasten</p>
     </div>
 
     <div class="card">
@@ -165,6 +256,45 @@
             </ul>
         </div>
     </details>
+
+    <!-- ENTWICKLER-PROFIL -->
+    <div class="profile-card">
+        <h2 class="profile-name">Ivica Anic</h2>
+        <p class="profile-subtitle">Softwareentwickler &amp; KI-Spezialist • 25 Jahre Software-Ingenieur • 3 Jahre KI-Entwickler</p>
+        <div class="profile-contact">
+            <span>📱 <strong>Handy:</strong> <a href="tel:+4915235862002">+4915235862002</a></span>
+            <span>📧 <a href="mailto:delfa.anic@gmail.com">delfa.anic@gmail.com</a></span>
+        </div>
+        <p class="profile-bio">
+            <strong>Kurzprofil:</strong> Erfahrener IT-Spezialist und Software-Architekt mit über 20 Jahren Praxiserfahrung in der Full-Stack-Entwicklung, Systemintegration und Qualitätssicherung unternehmenskritischer IT-Systeme. Spezialisiert auf die nahtlose Integration von KI-Sprachassistenten in bestehende Unternehmenslandschaften, skalierbare Backend- und Datenarchitekturen, automatisierte Qualitätssicherung sowie stabile Cloud-Infrastrukturen und Systemadministration.
+        </p>
+        <div class="profile-tags">
+            <span class="profile-tag highlight">Google Gemini AI &amp; Sprachassistenten</span>
+            <span class="profile-tag">Python</span>
+            <span class="profile-tag">C / C++</span>
+            <span class="profile-tag">Java (Spring Boot, Quarkus)</span>
+            <span class="profile-tag">.NET / C#</span>
+            <span class="profile-tag">Angular &amp; React</span>
+            <span class="profile-tag">Automatisierte Tests, Swagger &amp; Postman</span>
+            <span class="profile-tag">Big Data &amp; Snowflake</span>
+            <span class="profile-tag">Apache Kafka &amp; MQTT</span>
+            <span class="profile-tag">Informatica ETL &amp; SSIS</span>
+            <span class="profile-tag">SQL Server &amp; Stored Procedures</span>
+            <span class="profile-tag">Oracle PL/SQL</span>
+            <span class="profile-tag">PostgreSQL</span>
+            <span class="profile-tag">Linux-Administration &amp; Troubleshooting</span>
+            <span class="profile-tag">Windows, Active Directory &amp; DHCP</span>
+            <span class="profile-tag">AWS, Azure, Kubernetes &amp; Docker</span>
+            <span class="profile-tag">Terraform</span>
+            <span class="profile-tag">CI/CD-Pipelines (Jenkins &amp; GitHub Actions)</span>
+        </div>
+        <div class="availability-badge">
+            ✅ Verfügbar ab sofort: Festanstellung oder Freelancer
+        </div>
+        <div class="product-offer">
+            🚀 <strong>Produktangebot:</strong> Google Gemini Sprachassistent &amp; KI-Dokumenten-Assistent – Integration &amp; Anpassung in bestehende IT-Landschaften für automatisierten 24/7-Support
+        </div>
+    </div>
 </div>
 
 <script>
