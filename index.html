@@ -137,7 +137,7 @@
         <div class="info-content">
             <h3>👋 So buchen Sie Ihren Termin (einfach erklärt):</h3>
             <ol>
-                <li><strong>Wie am Telefon:</strong> Wählen Sie <strong>1 für Damen</strong> oder <strong>2 für Herren</strong> – entweder per Fingertipp oder indem Sie auf den roten Knopf tippen und die Zahl oder direkt Ihren Wunsch (z. B. <em>„Damenhaarschnitt und Föhnen“</em>) aussprechen.</li>
+                <li><strong>Wie am Telefon:</strong> Wählen Sie <strong>1 für Damen</strong> oder <strong>2 für Herren</strong> – entweder per Fingertipp oder indem Sie auf den roten Knopf tippen, Ihren Wunsch aussprechen und danach auf <strong>„Fertig – Jetzt senden“</strong> tippen.</li>
                 <li><strong>Leistung &amp; Uhrzeit wählen:</strong> Nennen oder tippen Sie Ihre gewünschte Behandlung, den Tag und die Uhrzeit (z. B. <em>„Morgen um 12 Uhr“</em>).</li>
                 <li><strong>Namen nennen &amp; fertig:</strong> Sagen oder tippen Sie zum Schluss Ihren Namen, damit der Salon Ihren Termin fest eintragen kann.</li>
             </ol>
@@ -389,10 +389,13 @@
         goToStep(1);
     }
 
-    // --- SPRACHERKENNUNG (Strikt nur auf Klick auf den roten Knopf) ---
+    // --- MANUELLE START/STOPP-SPRACHERKENNUNG (Wartet bis der Nutzer erneut tippt!) ---
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isRecording = false;
+    let userStoppedManually = false;
+    let collectedTranscript = "";
+
     let audioContext = null;
     let mediaStream = null;
     let audioProcessor = null;
@@ -403,15 +406,17 @@
         isRecording = active;
         const btn = document.getElementById("micBtn");
         const label = document.getElementById("micLabel");
+        const icon = document.getElementById("micIcon");
         btn.classList.toggle("recording", active);
-        label.textContent = active ? "Ich höre zu... (Bitte jetzt sprechen)" : "Hier tippen & sprechen";
+        icon.textContent = active ? "⏹" : "🎤";
+        label.textContent = active ? "Ich höre zu... (Hier tippen wenn fertig)" : "Hier tippen & sprechen";
     }
 
     if (SpeechRecognition) {
         recognition = new SpeechRecognition();
         recognition.lang = "de-DE";
-        recognition.continuous = false;
-        recognition.interimResults = false;
+        recognition.continuous = true;
+        recognition.interimResults = true;
         recognition.maxAlternatives = 1;
 
         recognition.onstart = () => {
@@ -419,23 +424,53 @@
             setRecordingUI(true);
         };
 
-        recognition.onend = () => {
-            setRecordingUI(false);
+        recognition.onresult = (event) => {
+            let finalPart = "";
+            let interimPart = "";
+            for (let i = 0; i < event.results.length; i++) {
+                if (event.results[i].isFinal) {
+                    finalPart += event.results[i][0].transcript + " ";
+                } else {
+                    interimPart += event.results[i][0].transcript;
+                }
+            }
+            collectedTranscript = (finalPart + interimPart).trim();
+            if (collectedTranscript) {
+                document.getElementById("recognizedDisplay").innerHTML = `Gesprochen: <strong>„${collectedTranscript}“</strong>`;
+            }
         };
 
-        recognition.onresult = async (event) => {
-            const transcript = event.results[0][0].transcript;
-            document.getElementById("recognizedDisplay").innerHTML = `Verstanden: <strong>„${transcript}“</strong>`;
-            await sendTextToBackend(transcript);
+        recognition.onend = async () => {
+            // Wenn der Browser nach einer Sprechpause selbst stoppt, aber der Nutzer noch nicht geklickt hat: sofort weiterhören!
+            if (isRecording && !userStoppedManually) {
+                try {
+                    recognition.start();
+                    return;
+                } catch (e) {}
+            }
+
+            setRecordingUI(false);
+            const textToSend = collectedTranscript.trim();
+            collectedTranscript = "";
+
+            if (textToSend) {
+                document.getElementById("recognizedDisplay").innerHTML = `Verstanden: <strong>„${textToSend}“</strong>`;
+                await sendTextToBackend(textToSend);
+            } else if (userStoppedManually) {
+                setAssistantMessage("Ich habe nichts gehört. Bitte drücken Sie auf den roten Knopf, sprechen Sie und tippen Sie dann zum Senden.");
+            }
         };
 
         recognition.onerror = (event) => {
+            if (event.error === "no-speech" && isRecording && !userStoppedManually) {
+                return;
+            }
+            isRecording = false;
+            userStoppedManually = true;
             setRecordingUI(false);
             if (event.error === "not-allowed" || event.error === "service-not-allowed") {
                 recognition = null;
                 setAssistantMessage("Bitte erlauben Sie den Mikrofonzugriff oder tippen Sie unten auf eine Taste.");
-            } else if (event.error === "no-speech") {
-                setAssistantMessage("Ich habe nichts gehört. Bitte drücken Sie auf den roten Knopf und sprechen Sie deutlich.");
             }
         };
     }
@@ -443,8 +478,12 @@
     async function toggleSpeech() {
         if (recognition) {
             if (isRecording) {
+                userStoppedManually = true;
                 try { recognition.stop(); } catch (e) {}
             } else {
+                userStoppedManually = false;
+                collectedTranscript = "";
+                document.getElementById("recognizedDisplay").textContent = "Bitte sprechen Sie jetzt...";
                 try { recognition.start(); } catch (e) {}
             }
             return;
@@ -474,6 +513,7 @@
             source.connect(audioProcessor);
             audioProcessor.connect(audioContext.destination);
             setRecordingUI(true);
+            document.getElementById("recognizedDisplay").textContent = "Bitte sprechen Sie jetzt...";
         } catch (err) {
             setAssistantMessage("Mikrofon konnte nicht gestartet werden. Bitte tippen Sie unten auf eine Taste.");
         }
