@@ -86,87 +86,224 @@ class ManuelleBuchung(BaseModel):
     leistung: str
     kunde: str = "App-Kunde"
 
-# --- 3. SCHNELL-ERKENNUNG (OHNE API-CALL FÜR KLARE BEFEHLE) ---
+# --- 3. HILFSFUNKTIONEN FÜR LOKALE ERKENNUNG ---
+
+def erkenne_datum_im_text(text: str, jetzt: datetime) -> str | None:
+    """Erkennt 'heute', 'morgen', 'übermorgen' oder Wochentage im Text."""
+    if "übermorgen" in text:
+        return (jetzt + timedelta(days=2)).strftime("%Y-%m-%d")
+    if "morgen" in text:
+        return (jetzt + timedelta(days=1)).strftime("%Y-%m-%d")
+    if "heute" in text:
+        return jetzt.strftime("%Y-%m-%d")
+
+    for idx, tag_name in enumerate(WOCHENTAGE):
+        if tag_name.lower() in text:
+            tage_diff = (idx - jetzt.weekday()) % 7
+            if tage_diff == 0:
+                tage_diff = 7
+            return (jetzt + timedelta(days=tage_diff)).strftime("%Y-%m-%d")
+
+    return None
+
+def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
+    """Erkennt Uhrzeiten wie '12 Uhr', '14:00', 'um 9', '15.00', 'elf uhr'."""
+    zahl_woerter = {
+        "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12,
+        "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16, "siebzehn": 17
+    }
+    for wort, stunde in zahl_woerter.items():
+        if re.search(rf"{wort}", text):
+            return f"{stunde:02d}:00"
+
+    # Muster wie 12:00 oder 12.00
+    m_colon = re.search(r"([01]?\d|2[0-3])[:\.]([0-5]\d)", text)
+    if m_colon:
+        stunde = int(m_colon.group(1))
+        minute = int(m_colon.group(2))
+        return f"{stunde:02d}:{minute:02d}"
+
+    # Muster wie "12 Uhr" oder "um 12"
+    m_uhr = re.search(r"(?:um\s+)?([01]?\d|2[0-3])\s*(?:uhr)?", text)
+    if m_uhr and ("uhr" in text or "um " in text or aktueller_schritt == 3):
+        stunde = int(m_uhr.group(1))
+        if 8 <= stunde <= 19:
+            return f"{stunde:02d}:00"
+
+    return None
+
+def formatiere_tag_lesbar(datum_iso: str) -> str:
+    """Formatiert YYYY-MM-DD in 'Dienstag, den 29.12.2026'."""
+    try:
+        dt = datetime.strptime(datum_iso, "%Y-%m-%d")
+        return f"{WOCHENTAGE[dt.weekday()]}, den {dt.strftime('%d.%m.%Y')}"
+    except Exception:
+        return datum_iso
+
+# --- 4. SCHNELL-ERKENNUNG (OHNE API-CALL FÜR KLARE BEFEHLE) ---
 
 def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
-    """Erkennt Ziffern (1-5), Damen/Herren und direkte Leistungsnamen sofort lokal."""
+    """Erkennt Kategorien, Leistungen, Tage und Uhrzeiten direkt lokal und bucht sofort."""
     text = anfrage.frage.strip().lower()
+    jetzt = datetime.now(ZoneInfo("Europe/Berlin"))
+
     kat = anfrage.aktuelle_kategorie
+    leistung = anfrage.aktuelle_leistung
+    tag = anfrage.aktueller_tag
 
-    zeit_woerter = [
-        "heute", "morgen", "übermorgen", "montag", "dienstag", "mittwoch",
-        "donnerstag", "freitag", "samstag", "uhr", "ja", "nehme", "buchen", "passt"
-    ]
-    if any(w in text for w in zeit_woerter) or re.search(r"([01]?\d|2[0-3]):[0-5]\d", text):
-        return None
-
-    leistung_treffer = None
-    kategorie_treffer = kat
-
+    # 1. Leistung im Text prüfen
     if any(k in text for k in ["damenhaarschnitt", "damen haarschnitt", "föhnen", "föhn", "tränen"]):
-        leistung_treffer = "Damenhaarschnitt & Föhnen"
-        kategorie_treffer = "Damen"
+        leistung = "Damenhaarschnitt & Föhnen"
+        kat = "Damen"
     elif any(k in text for k in ["färben", "farbe"]):
-        leistung_treffer = "Färben & Schneiden"
-        kategorie_treffer = "Damen"
+        leistung = "Färben & Schneiden"
+        kat = "Damen"
     elif any(k in text for k in ["waschen", "legen"]):
-        leistung_treffer = "Waschen & Legen"
-        kategorie_treffer = "Damen"
+        leistung = "Waschen & Legen"
+        kat = "Damen"
     elif any(k in text for k in ["herrenhaarschnitt", "herren haarschnitt"]) and "bart" in text:
-        leistung_treffer = "Herrenhaarschnitt & Bartpflege"
-        kategorie_treffer = "Herren"
+        leistung = "Herrenhaarschnitt & Bartpflege"
+        kat = "Herren"
     elif any(k in text for k in ["herrenhaarschnitt", "herren haarschnitt", "männerschnitt"]):
-        leistung_treffer = "Herrenhaarschnitt"
-        kategorie_treffer = "Herren"
+        leistung = "Herrenhaarschnitt"
+        kat = "Herren"
     elif "bart" in text:
-        leistung_treffer = "Bartpflege"
-        kategorie_treffer = "Herren"
+        leistung = "Bartpflege"
+        kat = "Herren"
 
-    if not leistung_treffer and (anfrage.aktueller_schritt == 2 or kat in ["Damen", "Herren"]):
+    # Nummern-Erkennung in Schritt 2 (3, 4, 5)
+    if not leistung and (anfrage.aktueller_schritt == 2 or kat in ["Damen", "Herren"]):
         if re.search(r"(3|drei)", text):
-            leistung_treffer = "Damenhaarschnitt & Föhnen" if kat == "Damen" else "Herrenhaarschnitt"
+            leistung = "Damenhaarschnitt & Föhnen" if kat == "Damen" else "Herrenhaarschnitt"
         elif re.search(r"(4|vier)", text):
-            leistung_treffer = "Färben & Schneiden" if kat == "Damen" else "Herrenhaarschnitt & Bartpflege"
+            leistung = "Färben & Schneiden" if kat == "Damen" else "Herrenhaarschnitt & Bartpflege"
         elif re.search(r"(5|fünf)", text):
-            leistung_treffer = "Waschen & Legen" if kat == "Damen" else "Bartpflege"
+            leistung = "Waschen & Legen" if kat == "Damen" else "Bartpflege"
 
-    if leistung_treffer:
+    # Kategorie-Erkennung (1 / Damen, 2 / Herren) falls noch offen
+    if not kat and not leistung:
+        if re.search(r"(1|eins|damen|frau|frauen)", text):
+            kat = "Damen"
+        elif re.search(r"(2|zwei|herren|mann|männer)", text):
+            kat = "Herren"
+
+    # 2. Datum & Uhrzeit im Text prüfen
+    gefundener_tag = erkenne_datum_im_text(text, jetzt)
+    if gefundener_tag:
+        tag = gefundener_tag
+
+    gefundene_uhrzeit = erkenne_uhrzeit_im_text(text, anfrage.aktueller_schritt)
+
+    # FALL A: Leistung + Tag + Uhrzeit sind bekannt -> Direkt prüfen & buchen!
+    if leistung and tag and gefundene_uhrzeit:
+        dt_tag = datetime.strptime(tag, "%Y-%m-%d")
+        if WOCHENTAGE[dt_tag.weekday()] == "Sonntag":
+            return {
+                "status": "ok",
+                "text": anfrage.frage,
+                "answer": "Am Sonntag hat unser Salon leider geschlossen. Bitte wählen Sie einen anderen Tag.",
+                "ui_data": {
+                    "kategorie": kat,
+                    "leistung": leistung,
+                    "tag": "",
+                    "freie_zeiten": [],
+                    "gebucht": False
+                }
+            }
+
+        belegt = [t["uhrzeit"] for t in daten["gebuchte_termine"] if t["datum"] == tag]
+        frei = [z for z in daten["oeffnungszeiten"] if z not in belegt]
+
+        if gefundene_uhrzeit in frei:
+            neuer_termin = {
+                "datum": tag,
+                "uhrzeit": gefundene_uhrzeit,
+                "leistung": leistung,
+                "kunde": "Sprach-Kunde"
+            }
+            daten["gebuchte_termine"].append(neuer_termin)
+            speichere_daten(daten)
+            tag_lesbar = formatiere_tag_lesbar(tag)
+            return {
+                "status": "ok",
+                "text": anfrage.frage,
+                "answer": f"Vielen Dank! Ihr Termin für {leistung} am {tag_lesbar} um {gefundene_uhrzeit} Uhr ist fest gebucht.",
+                "ui_data": {
+                    "kategorie": kat,
+                    "leistung": leistung,
+                    "tag": tag,
+                    "freie_zeiten": [],
+                    "gebucht": True
+                }
+            }
+        else:
+            vorschlag = ", ".join(frei[:4]) if frei else "keine mehr"
+            tag_lesbar = formatiere_tag_lesbar(tag)
+            return {
+                "status": "ok",
+                "text": anfrage.frage,
+                "answer": f"Um {gefundene_uhrzeit} Uhr ist am {tag_lesbar} leider schon belegt. Frei sind noch: {vorschlag}.",
+                "ui_data": {
+                    "kategorie": kat,
+                    "leistung": leistung,
+                    "tag": tag,
+                    "freie_zeiten": frei,
+                    "gebucht": False
+                }
+            }
+
+    # FALL B: Leistung + Tag sind bekannt, Uhrzeit fehlt noch -> Freie Zeiten nennen
+    if leistung and tag and not gefundene_uhrzeit and (gefundener_tag or anfrage.aktueller_leistung != leistung):
+        belegt = [t["uhrzeit"] for t in daten["gebuchte_termine"] if t["datum"] == tag]
+        frei = [z for z in daten["oeffnungszeiten"] if z not in belegt]
+        tag_lesbar = formatiere_tag_lesbar(tag)
+        if frei:
+            vorschlag = ", ".join(frei[:4])
+            antwort = f"Für {leistung} am {tag_lesbar} haben wir noch Termine frei, zum Beispiel um {vorschlag} Uhr. Welche Uhrzeit passt Ihnen?"
+        else:
+            antwort = f"Am {tag_lesbar} sind wir leider schon ausgebucht. Bitte wählen Sie einen anderen Tag."
         return {
             "status": "ok",
             "text": anfrage.frage,
-            "answer": f"Sie haben {leistung_treffer} gewählt. Welcher Tag und welche Uhrzeit passen Ihnen?",
+            "answer": antwort,
             "ui_data": {
-                "kategorie": kategorie_treffer,
-                "leistung": leistung_treffer,
-                "tag": anfrage.aktueller_tag,
+                "kategorie": kat,
+                "leistung": leistung,
+                "tag": tag,
+                "freie_zeiten": frei,
+                "gebucht": False
+            }
+        }
+
+    # FALL C: Nur Leistung bekannt -> Nach Tag & Uhrzeit fragen
+    if leistung and not tag and (anfrage.aktueller_leistung != leistung or anfrage.aktueller_schritt < 3):
+        return {
+            "status": "ok",
+            "text": anfrage.frage,
+            "answer": f"Sie haben {leistung} gewählt. Welcher Tag und welche Uhrzeit passen Ihnen?",
+            "ui_data": {
+                "kategorie": kat,
+                "leistung": leistung,
+                "tag": "",
                 "freie_zeiten": [],
                 "gebucht": False
             }
         }
 
-    if re.search(r"(1|eins|damen|frau|frauen)", text):
+    # FALL D: Nur Kategorie (Damen/Herren) bekannt -> Nach Leistung 3, 4 oder 5 fragen
+    if kat and not leistung and anfrage.aktueller_kategorie != kat:
+        if kat == "Damen":
+            antwort = "Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt und Föhnen, Nummer 4 für Färben und Schneiden, oder Nummer 5 für Waschen und Legen."
+        else:
+            antwort = "Sie haben Herren gewählt. Bitte wählen Sie jetzt: Nummer 3 für Herrenhaarschnitt, Nummer 4 für Herrenhaarschnitt und Bartpflege, oder Nummer 5 für Bartpflege."
         return {
             "status": "ok",
             "text": anfrage.frage,
-            "answer": "Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt und Föhnen, Nummer 4 für Färben und Schneiden, oder Nummer 5 für Waschen und Legen.",
+            "answer": antwort,
             "ui_data": {
-                "kategorie": "Damen",
+                "kategorie": kat,
                 "leistung": "",
-                "tag": anfrage.aktueller_tag,
-                "freie_zeiten": [],
-                "gebucht": False
-            }
-        }
-
-    if re.search(r"(2|zwei|herren|mann|männer)", text):
-        return {
-            "status": "ok",
-            "text": anfrage.frage,
-            "answer": "Sie haben Herren gewählt. Bitte wählen Sie jetzt: Nummer 3 für Herrenhaarschnitt, Nummer 4 für Herrenhaarschnitt und Bartpflege, oder Nummer 5 für Bartpflege.",
-            "ui_data": {
-                "kategorie": "Herren",
-                "leistung": "",
-                "tag": anfrage.aktueller_tag,
+                "tag": "",
                 "freie_zeiten": [],
                 "gebucht": False
             }
@@ -174,12 +311,13 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
 
     return None
 
-# --- 4. GEMINI LOGIK & AUTOMATISCHE BUCHUNG ---
+# --- 5. GEMINI LOGIK & AUTOMATISCHE BUCHUNG ---
 
 def verarbeite_kundenwunsch(anfrage: TextAnfrage) -> dict:
     user_text = anfrage.frage.strip()
     daten = lade_daten()
 
+    # 1. Zuerst schnelle lokale Erkennung & Direktbuchung prüfen
     lokal = schnelle_vorverarbeitung(anfrage, daten)
     if lokal is not None:
         return lokal
@@ -217,13 +355,11 @@ Aktuelle Terminübersicht (nächste 7 Tage):
 {chr(10).join(kalender_status)}
 
 Deine Aufgaben:
-1. Analysiere die neue Aussage des Kunden: "{user_text}" (beachte mögliche kleine Spracherkennungsfehler wie "Damen Haarschnitt Tränen" = "Damenhaarschnitt & Föhnen").
+1. Analysiere die neue Aussage des Kunden: "{user_text}".
 2. Übernimm bereits bekannte Werte aus dem Gesprächsstand, falls der Kunde sie nicht ändert.
-3. Wenn Kategorie und Leistung noch offen sind, frage freundlich nach Damen oder Herren.
-4. Wenn der Kunde eine konkrete Leistung nennt (z. B. "Damenhaarschnitt"), setze 'erkannte_kategorie' und 'erkannte_leistung' und frage nach dem gewünschten Tag.
-5. Wenn Leistung und Tag klar sind, schlage in 'antwort_text' maximal 3 freie Uhrzeiten vor und liste dieselben Uhrzeiten in 'vorgeschlagene_zeiten' (z.B. ["09:00", "11:00"]).
-6. Wenn der Kunde einem konkreten Termin zustimmt oder eine freie Uhrzeit nennt (z.B. "Ja, 11 Uhr passt", "Morgen um 14 Uhr buchen"), setze 'buchung_bestaetigt' auf true, trage 'erkannter_tag' (YYYY-MM-DD), 'gebuchte_uhrzeit' (HH:MM) und 'erkannte_leistung' ein und bestätige die Buchung herzlich.
-7. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen, damit die Sprachausgabe flüssig und natürlich vorliest.
+3. Wenn Leistung und Tag klar sind, schlage in 'antwort_text' maximal 3 freie Uhrzeiten vor und liste dieselben Uhrzeiten in 'vorgeschlagene_zeiten' (z.B. ["09:00", "11:00"]).
+4. Wenn der Kunde einem konkreten Termin zustimmt oder eine freie Uhrzeit nennt, setze 'buchung_bestaetigt' auf true, trage 'erkannter_tag' (YYYY-MM-DD), 'gebuchte_uhrzeit' (HH:MM) und 'erkannte_leistung' ein und bestätige die Buchung herzlich.
+5. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen.
 """
 
     ergebnis = None
@@ -256,7 +392,7 @@ Deine Aufgaben:
         return {
             "status": "error",
             "text": user_text,
-            "answer": "Entschuldigung, die KI-Verbindung ist gerade gestört. Bitte tippen Sie unten auf den gewünschten Tag und die Uhrzeit.",
+            "answer": "Bitte nennen Sie einen Tag und eine volle Stunde, zum Beispiel Morgen um 12 Uhr, oder tippen Sie unten auf eine Taste.",
             "debug_error": letzter_fehler,
             "ui_data": {
                 "kategorie": anfrage.aktuelle_kategorie,
@@ -304,7 +440,7 @@ Deine Aufgaben:
         }
     }
 
-# --- 5. API ENDPOINTS ---
+# --- 6. API ENDPOINTS ---
 
 @app.get("/health")
 async def health_check():
