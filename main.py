@@ -118,23 +118,29 @@ def erkenne_datum_im_text(text: str, jetzt: datetime) -> str | None:
 def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
     zahl_woerter = {
         "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12,
-        "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16, "siebzehn": 17
+        "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16, "siebzehn": 17,
+        "zwei uhr": 14, "drei uhr": 15, "vier uhr": 16, "fünf uhr": 17
     }
     for wort, stunde in zahl_woerter.items():
-        if re.search(rf"{wort}", text):
+        if re.search(rf"(?<!\w){re.escape(wort)}(?!\w)", text):
             return f"{stunde:02d}:00"
 
-    m_colon = re.search(r"([01]?\d|2[0-3])[:\.]([0-5]\d)", text)
+    m_colon = re.search(r"(?<!\d)([01]?\d|2[0-3])[:\.]([0-5]\d)(?!\d)", text)
     if m_colon:
         stunde = int(m_colon.group(1))
         minute = int(m_colon.group(2))
+        if 2 <= stunde <= 5:
+            stunde += 12
         return f"{stunde:02d}:{minute:02d}"
 
-    m_uhr = re.search(r"(?:um\s+)?([01]?\d|2[0-3])\s*(?:uhr)?", text)
-    if m_uhr and ("uhr" in text or "um " in text or aktueller_schritt == 3):
+    for m_uhr in re.finditer(r"(?<!\d)([01]?\d|2[0-3])(?!\d)", text):
         stunde = int(m_uhr.group(1))
+        if 2 <= stunde <= 5:
+            stunde += 12
         if 8 <= stunde <= 19:
-            return f"{stunde:02d}:00"
+            hat_kontext = ("uhr" in text) or ("um" in text) or (aktueller_schritt == 3)
+            if hat_kontext:
+                return f"{stunde:02d}:00"
 
     return None
 
