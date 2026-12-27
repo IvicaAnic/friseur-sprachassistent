@@ -64,13 +64,13 @@
     </div>
 
     <div class="card">
-        <button id="micBtn" class="mic-btn" onclick="toggleSpeech()">
+        <button id="micBtn" class="mic-btn" type="button" onclick="toggleSpeech()">
             <span id="micIcon">🎤</span> <span id="micLabel">Hier tippen &amp; sprechen</span>
         </button>
         <div id="recognizedDisplay" class="recognized-text"></div>
         <div class="speech-box">
             <p id="assistantText" class="speech-text">Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.</p>
-            <button class="repeat-btn" onclick="speakText(currentAssistantMessage)">🔊 Nochmal vorlesen (Wiederholen)</button>
+            <button class="repeat-btn" type="button" onclick="speakText(currentAssistantMessage)">🔊 Nochmal vorlesen (Wiederholen)</button>
         </div>
     </div>
 
@@ -78,11 +78,11 @@
         <!-- SCHRITT 1: Damen / Herren -->
         <div id="step1">
             <h2 class="step-title">Schritt 1: Für wen ist der Termin?</h2>
-            <button class="choice-btn" onclick="selectCategory('Damen')">
+            <button class="choice-btn" type="button" onclick="selectCategory('Damen')">
                 <span class="choice-left"><span class="badge-num">1</span> Damen</span>
                 <span>→</span>
             </button>
-            <button class="choice-btn" onclick="selectCategory('Herren')">
+            <button class="choice-btn" type="button" onclick="selectCategory('Herren')">
                 <span class="choice-left"><span class="badge-num">2</span> Herren</span>
                 <span>→</span>
             </button>
@@ -92,7 +92,7 @@
         <div id="step2" class="hidden">
             <h2 id="step2Title" class="step-title">Schritt 2: Leistungen</h2>
             <div id="servicesList"></div>
-            <button class="back-btn" onclick="goToStep(1)">← Zurück zu Damen / Herren</button>
+            <button class="back-btn" type="button" onclick="goToStep(1)">← Zurück zu Damen / Herren</button>
         </div>
 
         <!-- SCHRITT 3: Tag & Uhrzeit -->
@@ -104,7 +104,7 @@
                 <p style="font-weight:700; margin-bottom:8px;">Freie Uhrzeiten (antippen oder sprechen):</p>
                 <div id="timesGrid" class="time-grid"></div>
             </div>
-            <button class="back-btn" onclick="goToStep(2)">← Zurück zur Leistung</button>
+            <button class="back-btn" type="button" onclick="goToStep(2)">← Zurück zur Leistung</button>
         </div>
 
         <!-- SCHRITT 4: Kundenname -->
@@ -115,17 +115,17 @@
             </div>
             <h2 class="step-title">Schritt 4: Ihr Name für den Termin</h2>
             <p style="font-size:1.05rem; color:#334155; margin-bottom:12px;">
-                Sprechen Sie jetzt Ihren Namen über den roten Knopf oben – oder tippen Sie ihn hier ein:
+                Tippen Sie oben auf den roten Knopf und sprechen Sie Ihren Namen – oder tippen Sie ihn hier ein:
             </p>
             <input type="text" id="customerNameInput" class="name-input" placeholder="z. B. Frau Müller oder Herr Weber" onkeydown="if(event.key==='Enter') confirmBookingWithName()">
-            <button class="confirm-btn" onclick="confirmBookingWithName()">✔ Termin jetzt verbindlich buchen</button>
-            <button class="back-btn" onclick="goToStep(3)">← Zurück zu Tag &amp; Uhrzeit</button>
+            <button class="confirm-btn" type="button" onclick="confirmBookingWithName()">✔ Termin jetzt verbindlich buchen</button>
+            <button class="back-btn" type="button" onclick="goToStep(3)">← Zurück zu Tag &amp; Uhrzeit</button>
         </div>
 
         <!-- SCHRITT 5: Bestätigung -->
         <div id="step5" class="hidden">
             <div id="bookingConfirmation" class="success-box"></div>
-            <button class="choice-btn" style="justify-content:center;" onclick="resetAll()">🔄 Neuen Termin buchen</button>
+            <button class="choice-btn" type="button" style="justify-content:center;" onclick="resetAll()">🔄 Neuen Termin buchen</button>
         </div>
     </div>
 
@@ -164,6 +164,23 @@
     };
     let currentAssistantMessage = "Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.";
     const WOCHENTAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+    function cleanVal(v) {
+        if (!v) return "";
+        const s = String(v).trim();
+        if (["noch offen", "offen", "unbekannt", "none", "null", "undefined", "-"].includes(s.toLowerCase())) {
+            return "";
+        }
+        return s;
+    }
+
+    function isValidIsoDate(s) {
+        return /^\d{4}-\d{2}-\d{2}$/.test(cleanVal(s));
+    }
+
+    function isValidTime(s) {
+        return /^\d{2}:\d{2}$/.test(cleanVal(s));
+    }
 
     async function loadData() {
         try {
@@ -206,7 +223,6 @@
             document.getElementById("summaryServiceBadge").textContent = state.service;
             document.getElementById("summaryDateTimeBadge").textContent = formatDayShort(state.day) + " um " + state.time + " Uhr";
             document.getElementById("customerNameInput").value = "";
-            setTimeout(() => document.getElementById("customerNameInput").focus(), 100);
         }
     }
 
@@ -240,6 +256,7 @@
         filtered.forEach((item, index) => {
             const num = index + 3;
             const btn = document.createElement("button");
+            btn.type = "button";
             btn.className = "choice-btn";
             btn.innerHTML = `
                 <span class="choice-left"><span class="badge-num">${num}</span> ${item.name}</span>
@@ -260,7 +277,7 @@
     }
 
     function formatDayShort(iso) {
-        if (!iso) return "";
+        if (!isValidIsoDate(iso)) return "";
         const [y, m, d] = iso.split("-");
         const dt = new Date(Number(y), Number(m) - 1, Number(d));
         return `${WOCHENTAGE[dt.getDay()]} ${d}.${m}.`;
@@ -281,13 +298,14 @@
             const labelDate = d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
 
             const btn = document.createElement("button");
+            btn.type = "button";
             btn.className = "day-btn" + (state.day === iso ? " active" : "");
             btn.innerHTML = `${labelTop}<br><span style="font-size:0.9rem;font-weight:400;">${labelDate}</span>`;
             btn.onclick = () => selectDay(iso);
             grid.appendChild(btn);
         }
 
-        if (state.day) {
+        if (isValidIsoDate(state.day)) {
             renderTimes(state.day);
         } else {
             document.getElementById("timesSection").classList.add("hidden");
@@ -327,6 +345,7 @@
 
         free.forEach(time => {
             const btn = document.createElement("button");
+            btn.type = "button";
             btn.className = "time-btn";
             btn.textContent = `${time} Uhr`;
             btn.onclick = () => selectTimeAndAskName(time);
@@ -370,7 +389,7 @@
         goToStep(1);
     }
 
-    // --- SPRACHERKENNUNG (Web Speech API + /transcribe WAV Fallback) ---
+    // --- SPRACHERKENNUNG (Strikt nur auf Klick auf den roten Knopf) ---
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isRecording = false;
@@ -385,12 +404,13 @@
         const btn = document.getElementById("micBtn");
         const label = document.getElementById("micLabel");
         btn.classList.toggle("recording", active);
-        label.textContent = active ? "Ich höre zu... (Tippen zum Stoppen)" : "Hier tippen & sprechen";
+        label.textContent = active ? "Ich höre zu... (Bitte jetzt sprechen)" : "Hier tippen & sprechen";
     }
 
     if (SpeechRecognition) {
         recognition = new SpeechRecognition();
         recognition.lang = "de-DE";
+        recognition.continuous = false;
         recognition.interimResults = false;
         recognition.maxAlternatives = 1;
 
@@ -413,7 +433,9 @@
             setRecordingUI(false);
             if (event.error === "not-allowed" || event.error === "service-not-allowed") {
                 recognition = null;
-                setAssistantMessage("Bitte erlauben Sie den Mikrofonzugriff oder tippen Sie direkt auf eine Taste.");
+                setAssistantMessage("Bitte erlauben Sie den Mikrofonzugriff oder tippen Sie unten auf eine Taste.");
+            } else if (event.error === "no-speech") {
+                setAssistantMessage("Ich habe nichts gehört. Bitte drücken Sie auf den roten Knopf und sprechen Sie deutlich.");
             }
         };
     }
@@ -421,9 +443,9 @@
     async function toggleSpeech() {
         if (recognition) {
             if (isRecording) {
-                recognition.stop();
+                try { recognition.stop(); } catch (e) {}
             } else {
-                recognition.start();
+                try { recognition.start(); } catch (e) {}
             }
             return;
         }
@@ -544,19 +566,24 @@
             return;
         }
 
-        if (ui.kategorie) state.category = ui.kategorie;
-        if (ui.leistung) state.service = ui.leistung;
-        if (ui.tag) state.day = ui.tag;
-        if (ui.uhrzeit) state.time = ui.uhrzeit;
+        const cleanCat = cleanVal(ui.kategorie);
+        const cleanServ = cleanVal(ui.leistung);
+        const cleanDay = isValidIsoDate(ui.tag) ? cleanVal(ui.tag) : "";
+        const cleanTime = isValidTime(ui.uhrzeit) ? cleanVal(ui.uhrzeit) : "";
 
-        if (state.service && state.day && state.time) {
+        if (cleanCat) state.category = cleanCat;
+        if (cleanServ) state.service = cleanServ;
+        if (cleanDay) state.day = cleanDay;
+        if (cleanTime) state.time = cleanTime;
+
+        if (state.service && isValidIsoDate(state.day) && isValidTime(state.time)) {
             selectTimeAndAskName(state.time, data.answer);
             return;
         }
 
         if (state.service) {
             goToStep(3);
-            if (state.day) {
+            if (isValidIsoDate(state.day)) {
                 renderDays();
                 renderTimes(state.day, ui.freie_zeiten);
             }

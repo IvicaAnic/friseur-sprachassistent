@@ -87,7 +87,16 @@ class ManuelleBuchung(BaseModel):
     leistung: str
     kunde: str = "App-Kunde"
 
-# --- 3. HILFSFUNKTIONEN FÜR LOKALE ERKENNUNG ---
+# --- 3. HILFSFUNKTIONEN FÜR BEREINIGUNG & LOKALE ERKENNUNG ---
+
+def bereinige_wert(val: str) -> str:
+    """Filtert Platzhalter wie 'noch offen' oder 'undefined' konsequent heraus."""
+    if not val:
+        return ""
+    v = str(val).strip()
+    if v.lower() in ["noch offen", "offen", "unbekannt", "none", "null", "undefined", "-"]:
+        return ""
+    return v
 
 def erkenne_datum_im_text(text: str, jetzt: datetime) -> str | None:
     if "übermorgen" in text:
@@ -130,7 +139,6 @@ def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
     return None
 
 def extrahiere_kundenname(rohtext: str) -> str:
-    """Bereinigt typische Einleitungen wie 'Mein Name ist ...' oder 'Ich heiße ...'."""
     name = rohtext.strip()
     muster = [
         r"^(?:mein\s+name\s+ist|ich\s+heiße|ich\s+bin|hier\s+ist|für|auf\s+den\s+namen)\s+",
@@ -155,10 +163,10 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
     text = anfrage.frage.strip().lower()
     jetzt = datetime.now(ZoneInfo("Europe/Berlin"))
 
-    kat = anfrage.aktuelle_kategorie
-    leistung = anfrage.aktuelle_leistung
-    tag = anfrage.aktueller_tag
-    uhrzeit = anfrage.aktuelle_uhrzeit
+    kat = bereinige_wert(anfrage.aktuelle_kategorie)
+    leistung = bereinige_wert(anfrage.aktuelle_leistung)
+    tag = bereinige_wert(anfrage.aktueller_tag)
+    uhrzeit = bereinige_wert(anfrage.aktuelle_uhrzeit)
 
     # SCHRITT 4: Kundennamen entgegennehmen & endgültig buchen
     if anfrage.aktueller_schritt == 4 and leistung and tag and uhrzeit:
@@ -249,7 +257,7 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
     if gefundene_uhrzeit:
         uhrzeit = gefundene_uhrzeit
 
-    # FALL A: Leistung + Tag + Uhrzeit sind bekannt -> Prüfen und nach Kundennamen fragen (Schritt 4)!
+    # FALL A: Leistung + Tag + Uhrzeit sind bekannt -> Prüfen und nach Kundennamen fragen (Schritt 4)
     if leistung and tag and uhrzeit:
         dt_tag = datetime.strptime(tag, "%Y-%m-%d")
         if WOCHENTAGE[dt_tag.weekday()] == "Sonntag":
@@ -303,7 +311,7 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
             }
 
     # FALL B: Leistung + Tag sind bekannt, Uhrzeit fehlt noch -> Freie Zeiten nennen
-    if leistung and tag and not uhrzeit and (gefundener_tag or anfrage.aktuelle_leistung != leistung):
+    if leistung and tag and not uhrzeit and (gefundener_tag or bereinige_wert(anfrage.aktuelle_leistung) != leistung):
         belegt = [t["uhrzeit"] for t in daten["gebuchte_termine"] if t["datum"] == tag]
         frei = [z for z in daten["oeffnungszeiten"] if z not in belegt]
         tag_lesbar = formatiere_tag_lesbar(tag)
@@ -327,7 +335,7 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
         }
 
     # FALL C: Nur Leistung bekannt -> Nach Tag & Uhrzeit fragen
-    if leistung and not tag and (anfrage.aktuelle_leistung != leistung or anfrage.aktueller_schritt < 3):
+    if leistung and not tag and (bereinige_wert(anfrage.aktuelle_leistung) != leistung or anfrage.aktueller_schritt < 3):
         return {
             "status": "ok",
             "text": anfrage.frage,
@@ -343,7 +351,7 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
         }
 
     # FALL D: Nur Kategorie (Damen/Herren) bekannt -> Nach Leistung 3, 4 oder 5 fragen
-    if kat and not leistung and anfrage.aktuelle_kategorie != kat:
+    if kat and not leistung and bereinige_wert(anfrage.aktuelle_kategorie) != kat:
         if kat == "Damen":
             antwort = "Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt und Föhnen, Nummer 4 für Färben und Schneiden, oder Nummer 5 für Waschen und Legen."
         else:
@@ -392,14 +400,19 @@ def verarbeite_kundenwunsch(anfrage: TextAnfrage) -> dict:
         frei = [z for z in daten["oeffnungszeiten"] if z not in belegt]
         kalender_status.append(f"{tag_name} ({tag_iso}): Freie Zeiten -> {', '.join(frei) if frei else 'Ausgebucht'}")
 
+    akt_kat = bereinige_wert(anfrage.aktuelle_kategorie)
+    akt_leist = bereinige_wert(anfrage.aktuelle_leistung)
+    akt_tag = bereinige_wert(anfrage.aktueller_tag)
+    akt_uhr = bereinige_wert(anfrage.aktuelle_uhrzeit)
+
     prompt = f"""Du bist ein sehr freundlicher, geduldiger Sprachassistent für einen Friseursalon. Deine Kunden sind oft ältere Menschen.
 Aktuelles Datum und Uhrzeit: {heute_str}.
 
-Bisheriger Gesprächsstand im Frontend:
-- Gewählte Kategorie: "{anfrage.aktuelle_kategorie or 'noch offen'}"
-- Gewählte Leistung: "{anfrage.aktuelle_leistung or 'noch offen'}"
-- Gewählter Tag (YYYY-MM-DD): "{anfrage.aktueller_tag or 'noch offen'}"
-- Gewählte Uhrzeit: "{anfrage.aktuelle_uhrzeit or 'noch offen'}"
+Bisheriger Gesprächsstand im Frontend (leerer String bedeutet noch nicht gewählt):
+- Gewählte Kategorie: "{akt_kat}"
+- Gewählte Leistung: "{akt_leist}"
+- Gewählter Tag (YYYY-MM-DD): "{akt_tag}"
+- Gewählte Uhrzeit (HH:MM): "{akt_uhr}"
 
 Verfügbare Friseur-Leistungen:
 {json.dumps(daten["leistungen"], ensure_ascii=False)}
@@ -409,11 +422,12 @@ Aktuelle Terminübersicht (nächste 7 Tage):
 
 Deine Aufgaben:
 1. Analysiere die neue Aussage des Kunden: "{user_text}".
-2. Übernimm bereits bekannte Werte aus dem Gesprächsstand, falls der Kunde sie nicht ändert.
-3. Wenn Leistung und Tag klar sind, schlage in 'antwort_text' maximal 3 freie Uhrzeiten vor und liste dieselben Uhrzeiten in 'vorgeschlagene_zeiten' (z.B. ["09:00", "11:00"]).
-4. Wenn Leistung, Tag und Uhrzeit klar sind, aber noch kein Kundenname vorliegt, setze 'buchung_bestaetigt' auf false, trage 'gebuchte_uhrzeit' ein und frage freundlich nach dem Namen des Kunden.
-5. Wenn auch der Kundenname genannt wurde, setze 'buchung_bestaetigt' auf true und bestätige die Buchung herzlich.
-6. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen.
+2. WICHTIG: Wenn ein Feld noch nicht bekannt ist, gib einen LEEREN STRING "" zurück (NIEMALS "noch offen" oder "unbekannt").
+3. Übernimm bereits bekannte Werte aus dem Gesprächsstand, falls der Kunde sie nicht ändert.
+4. Wenn Leistung und Tag klar sind, schlage in 'antwort_text' maximal 3 freie Uhrzeiten vor und liste dieselben Uhrzeiten in 'vorgeschlagene_zeiten' (z.B. ["09:00", "11:00"]).
+5. Wenn Leistung, Tag (YYYY-MM-DD) und Uhrzeit (HH:MM) klar sind, aber noch kein Kundenname vorliegt, setze 'buchung_bestaetigt' auf false, trage 'gebuchte_uhrzeit' ein und frage freundlich nach dem Namen des Kunden.
+6. Wenn auch der Kundenname genannt wurde, setze 'buchung_bestaetigt' auf true und bestätige die Buchung herzlich.
+7. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen.
 """
 
     ergebnis = None
@@ -449,26 +463,26 @@ Deine Aufgaben:
             "answer": "Bitte nennen Sie einen Tag und eine volle Stunde, zum Beispiel Morgen um 12 Uhr, oder tippen Sie unten auf eine Taste.",
             "debug_error": letzter_fehler,
             "ui_data": {
-                "kategorie": anfrage.aktuelle_kategorie,
-                "leistung": anfrage.aktuelle_leistung,
-                "tag": anfrage.aktueller_tag,
-                "uhrzeit": anfrage.aktuelle_uhrzeit,
+                "kategorie": akt_kat,
+                "leistung": akt_leist,
+                "tag": akt_tag,
+                "uhrzeit": akt_uhr,
                 "freie_zeiten": [],
                 "gebucht": False
             }
         }
 
-    kategorie = ergebnis.get("erkannte_kategorie") or anfrage.aktuelle_kategorie
-    leistung = ergebnis.get("erkannte_leistung") or anfrage.aktuelle_leistung
-    tag = ergebnis.get("erkannter_tag") or anfrage.aktueller_tag
-    uhrzeit = ergebnis.get("gebuchte_uhrzeit") or anfrage.aktuelle_uhrzeit
+    kategorie = bereinige_wert(ergebnis.get("erkannte_kategorie")) or akt_kat
+    leistung = bereinige_wert(ergebnis.get("erkannte_leistung")) or akt_leist
+    tag = bereinige_wert(ergebnis.get("erkannter_tag")) or akt_tag
+    uhrzeit = bereinige_wert(ergebnis.get("gebuchte_uhrzeit")) or akt_uhr
 
     if ergebnis.get("buchung_bestaetigt") and tag and uhrzeit:
         neuer_termin = {
             "datum": tag,
             "uhrzeit": uhrzeit,
             "leistung": leistung or "Haarschnitt",
-            "kunde": ergebnis.get("kundenname") or "Sprach-Kunde"
+            "kunde": bereinige_wert(ergebnis.get("kundenname")) or "Sprach-Kunde"
         }
 
         bereits_belegt = any(
@@ -492,7 +506,7 @@ Deine Aufgaben:
             "leistung": leistung,
             "tag": tag,
             "uhrzeit": uhrzeit,
-            "kundenname": ergebnis.get("kundenname", ""),
+            "kundenname": bereinige_wert(ergebnis.get("kundenname")),
             "freie_zeiten": ergebnis.get("vorgeschlagene_zeiten", []),
             "gebucht": ergebnis.get("buchung_bestaetigt", False)
         }
