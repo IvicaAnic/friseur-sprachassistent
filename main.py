@@ -113,19 +113,41 @@ def erkenne_datum_im_text(text: str, jetzt: datetime) -> str | None:
                 tage_diff = 7
             return (jetzt + timedelta(days=tage_diff)).strftime("%Y-%m-%d")
 
+    # Explizites Datum im Text (z. B. "28.12." oder "28.12.2026")
+    m_date = re.search(r"(?<!\d)(\d{1,2})\.(\d{1,2})\.(?:(\d{2,4}))?", text)
+    if m_date:
+        tag_num = int(m_date.group(1))
+        monat_num = int(m_date.group(2))
+        jahr_str = m_date.group(3)
+        jahr_num = int(jahr_str) if jahr_str else jetzt.year
+        if jahr_num < 100:
+            jahr_num += 2000
+        try:
+            kandidat = datetime(jahr_num, monat_num, tag_num, tzinfo=ZoneInfo("Europe/Berlin"))
+            if not jahr_str and kandidat.date() < jetzt.date():
+                kandidat = datetime(jahr_num + 1, monat_num, tag_num, tzinfo=ZoneInfo("Europe/Berlin"))
+            return kandidat.strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+
     return None
 
 def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
+    # WICHTIG: Zuerst Datumsangaben wie "28.12." oder "02.01.2027" entfernen,
+    # damit die Monatszahl ".12" NICHT fälschlicherweise als "12 Uhr" erkannt wird!
+    bereinigter_text = re.sub(r"\d{1,2}\.\d{1,2}\.(?:\d{2,4})?", " ", text)
+
     zahl_woerter = {
         "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12,
         "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16, "siebzehn": 17,
         "zwei uhr": 14, "drei uhr": 15, "vier uhr": 16, "fünf uhr": 17
     }
     for wort, stunde in zahl_woerter.items():
-        if re.search(rf"(?<!\w){re.escape(wort)}(?!\w)", text):
+        if re.search(rf"(?<!\w){re.escape(wort)}(?!\w)", bereinigter_text):
             return f"{stunde:02d}:00"
 
-    m_colon = re.search(r"(?<!\d)([01]?\d|2[0-3])[:\.]([0-5]\d)(?!\d)", text)
+    # Format HH:MM (mit Doppelpunkt, z. B. "14:00", "09:30")
+    m_colon = re.search(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)", bereinigter_text)
     if m_colon:
         stunde = int(m_colon.group(1))
         minute = int(m_colon.group(2))
@@ -133,12 +155,13 @@ def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
             stunde += 12
         return f"{stunde:02d}:{minute:02d}"
 
-    for m_uhr in re.finditer(r"(?<!\d)([01]?\d|2[0-3])(?!\d)", text):
+    # Zahl mit "Uhr", "um" oder isoliert in Schritt 3 (z. B. "14 Uhr", "um 14", "14")
+    for m_uhr in re.finditer(r"(?<!\d)([01]?\d|2[0-3])(?!\d)", bereinigter_text):
         stunde = int(m_uhr.group(1))
         if 2 <= stunde <= 5:
             stunde += 12
         if 8 <= stunde <= 19:
-            hat_kontext = ("uhr" in text) or ("um" in text) or (aktueller_schritt == 3)
+            hat_kontext = ("uhr" in bereinigter_text) or ("um" in bereinigter_text) or (aktueller_schritt == 3)
             if hat_kontext:
                 return f"{stunde:02d}:00"
 
