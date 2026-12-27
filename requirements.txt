@@ -5,5 +5,3 @@ google-genai>=1.0.0
 SpeechRecognition
 python-multipart
 tzdata
-
-

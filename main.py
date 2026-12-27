@@ -78,6 +78,7 @@ class TextAnfrage(BaseModel):
     aktuelle_kategorie: str = ""
     aktuelle_leistung: str = ""
     aktueller_tag: str = ""
+    aktuelle_uhrzeit: str = ""
     aktueller_schritt: int = 1
 
 class ManuelleBuchung(BaseModel):
@@ -89,7 +90,6 @@ class ManuelleBuchung(BaseModel):
 # --- 3. HILFSFUNKTIONEN FÜR LOKALE ERKENNUNG ---
 
 def erkenne_datum_im_text(text: str, jetzt: datetime) -> str | None:
-    """Erkennt 'heute', 'morgen', 'übermorgen' oder Wochentage im Text."""
     if "übermorgen" in text:
         return (jetzt + timedelta(days=2)).strftime("%Y-%m-%d")
     if "morgen" in text:
@@ -107,7 +107,6 @@ def erkenne_datum_im_text(text: str, jetzt: datetime) -> str | None:
     return None
 
 def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
-    """Erkennt Uhrzeiten wie '12 Uhr', '14:00', 'um 9', '15.00', 'elf uhr'."""
     zahl_woerter = {
         "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12,
         "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16, "siebzehn": 17
@@ -116,14 +115,12 @@ def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
         if re.search(rf"{wort}", text):
             return f"{stunde:02d}:00"
 
-    # Muster wie 12:00 oder 12.00
     m_colon = re.search(r"([01]?\d|2[0-3])[:\.]([0-5]\d)", text)
     if m_colon:
         stunde = int(m_colon.group(1))
         minute = int(m_colon.group(2))
         return f"{stunde:02d}:{minute:02d}"
 
-    # Muster wie "12 Uhr" oder "um 12"
     m_uhr = re.search(r"(?:um\s+)?([01]?\d|2[0-3])\s*(?:uhr)?", text)
     if m_uhr and ("uhr" in text or "um " in text or aktueller_schritt == 3):
         stunde = int(m_uhr.group(1))
@@ -132,24 +129,80 @@ def erkenne_uhrzeit_im_text(text: str, aktueller_schritt: int) -> str | None:
 
     return None
 
+def extrahiere_kundenname(rohtext: str) -> str:
+    """Bereinigt typische Einleitungen wie 'Mein Name ist ...' oder 'Ich heiße ...'."""
+    name = rohtext.strip()
+    muster = [
+        r"^(?:mein\s+name\s+ist|ich\s+heiße|ich\s+bin|hier\s+ist|für|auf\s+den\s+namen)\s+",
+    ]
+    for m in muster:
+        name = re.sub(m, "", name, flags=re.IGNORECASE).strip()
+    name = name.rstrip(".!?,")
+    if not name:
+        return "Sprach-Kunde"
+    return " ".join(w.capitalize() for w in name.split())
+
 def formatiere_tag_lesbar(datum_iso: str) -> str:
-    """Formatiert YYYY-MM-DD in 'Dienstag, den 29.12.2026'."""
     try:
         dt = datetime.strptime(datum_iso, "%Y-%m-%d")
         return f"{WOCHENTAGE[dt.weekday()]}, den {dt.strftime('%d.%m.%Y')}"
     except Exception:
         return datum_iso
 
-# --- 4. SCHNELL-ERKENNUNG (OHNE API-CALL FÜR KLARE BEFEHLE) ---
+# --- 4. SCHNELL-ERKENNUNG (INKL. KUNDENNAMEN-SCHRITT) ---
 
 def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
-    """Erkennt Kategorien, Leistungen, Tage und Uhrzeiten direkt lokal und bucht sofort."""
     text = anfrage.frage.strip().lower()
     jetzt = datetime.now(ZoneInfo("Europe/Berlin"))
 
     kat = anfrage.aktuelle_kategorie
     leistung = anfrage.aktuelle_leistung
     tag = anfrage.aktueller_tag
+    uhrzeit = anfrage.aktuelle_uhrzeit
+
+    # SCHRITT 4: Kundennamen entgegennehmen & endgültig buchen
+    if anfrage.aktueller_schritt == 4 and leistung and tag and uhrzeit:
+        kundenname = extrahiere_kundenname(anfrage.frage)
+        belegt = [t["uhrzeit"] for t in daten["gebuchte_termine"] if t["datum"] == tag]
+        if uhrzeit in belegt:
+            frei = [z for z in daten["oeffnungszeiten"] if z not in belegt]
+            return {
+                "status": "ok",
+                "text": anfrage.frage,
+                "answer": f"Entschuldigung, {uhrzeit} Uhr wurde gerade vergeben. Bitte wählen Sie eine andere Uhrzeit.",
+                "ui_data": {
+                    "kategorie": kat,
+                    "leistung": leistung,
+                    "tag": tag,
+                    "uhrzeit": "",
+                    "freie_zeiten": frei,
+                    "gebucht": False
+                }
+            }
+
+        neuer_termin = {
+            "datum": tag,
+            "uhrzeit": uhrzeit,
+            "leistung": leistung,
+            "kunde": kundenname
+        }
+        daten["gebuchte_termine"].append(neuer_termin)
+        speichere_daten(daten)
+        tag_lesbar = formatiere_tag_lesbar(tag)
+        return {
+            "status": "ok",
+            "text": anfrage.frage,
+            "answer": f"Vielen Dank, {kundenname}! Ihr Termin für {leistung} am {tag_lesbar} um {uhrzeit} Uhr ist fest gebucht.",
+            "ui_data": {
+                "kategorie": kat,
+                "leistung": leistung,
+                "tag": tag,
+                "uhrzeit": uhrzeit,
+                "kundenname": kundenname,
+                "freie_zeiten": [],
+                "gebucht": True
+            }
+        }
 
     # 1. Leistung im Text prüfen
     if any(k in text for k in ["damenhaarschnitt", "damen haarschnitt", "föhnen", "föhn", "tränen"]):
@@ -193,9 +246,11 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
         tag = gefundener_tag
 
     gefundene_uhrzeit = erkenne_uhrzeit_im_text(text, anfrage.aktueller_schritt)
+    if gefundene_uhrzeit:
+        uhrzeit = gefundene_uhrzeit
 
-    # FALL A: Leistung + Tag + Uhrzeit sind bekannt -> Direkt prüfen & buchen!
-    if leistung and tag and gefundene_uhrzeit:
+    # FALL A: Leistung + Tag + Uhrzeit sind bekannt -> Prüfen und nach Kundennamen fragen (Schritt 4)!
+    if leistung and tag and uhrzeit:
         dt_tag = datetime.strptime(tag, "%Y-%m-%d")
         if WOCHENTAGE[dt_tag.weekday()] == "Sonntag":
             return {
@@ -206,6 +261,7 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
                     "kategorie": kat,
                     "leistung": leistung,
                     "tag": "",
+                    "uhrzeit": "",
                     "freie_zeiten": [],
                     "gebucht": False
                 }
@@ -214,26 +270,19 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
         belegt = [t["uhrzeit"] for t in daten["gebuchte_termine"] if t["datum"] == tag]
         frei = [z for z in daten["oeffnungszeiten"] if z not in belegt]
 
-        if gefundene_uhrzeit in frei:
-            neuer_termin = {
-                "datum": tag,
-                "uhrzeit": gefundene_uhrzeit,
-                "leistung": leistung,
-                "kunde": "Sprach-Kunde"
-            }
-            daten["gebuchte_termine"].append(neuer_termin)
-            speichere_daten(daten)
+        if uhrzeit in frei:
             tag_lesbar = formatiere_tag_lesbar(tag)
             return {
                 "status": "ok",
                 "text": anfrage.frage,
-                "answer": f"Vielen Dank! Ihr Termin für {leistung} am {tag_lesbar} um {gefundene_uhrzeit} Uhr ist fest gebucht.",
+                "answer": f"Sehr gerne, {leistung} am {tag_lesbar} um {uhrzeit} Uhr ist frei. Auf welchen Namen darf ich den Termin eintragen?",
                 "ui_data": {
                     "kategorie": kat,
                     "leistung": leistung,
                     "tag": tag,
+                    "uhrzeit": uhrzeit,
                     "freie_zeiten": [],
-                    "gebucht": True
+                    "gebucht": False
                 }
             }
         else:
@@ -242,18 +291,19 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
             return {
                 "status": "ok",
                 "text": anfrage.frage,
-                "answer": f"Um {gefundene_uhrzeit} Uhr ist am {tag_lesbar} leider schon belegt. Frei sind noch: {vorschlag}.",
+                "answer": f"Um {uhrzeit} Uhr ist am {tag_lesbar} leider schon belegt. Frei sind noch: {vorschlag}.",
                 "ui_data": {
                     "kategorie": kat,
                     "leistung": leistung,
                     "tag": tag,
+                    "uhrzeit": "",
                     "freie_zeiten": frei,
                     "gebucht": False
                 }
             }
 
     # FALL B: Leistung + Tag sind bekannt, Uhrzeit fehlt noch -> Freie Zeiten nennen
-    if leistung and tag and not gefundene_uhrzeit and (gefundener_tag or anfrage.aktueller_leistung != leistung):
+    if leistung and tag and not uhrzeit and (gefundener_tag or anfrage.aktuelle_leistung != leistung):
         belegt = [t["uhrzeit"] for t in daten["gebuchte_termine"] if t["datum"] == tag]
         frei = [z for z in daten["oeffnungszeiten"] if z not in belegt]
         tag_lesbar = formatiere_tag_lesbar(tag)
@@ -270,13 +320,14 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
                 "kategorie": kat,
                 "leistung": leistung,
                 "tag": tag,
+                "uhrzeit": "",
                 "freie_zeiten": frei,
                 "gebucht": False
             }
         }
 
     # FALL C: Nur Leistung bekannt -> Nach Tag & Uhrzeit fragen
-    if leistung and not tag and (anfrage.aktueller_leistung != leistung or anfrage.aktueller_schritt < 3):
+    if leistung and not tag and (anfrage.aktuelle_leistung != leistung or anfrage.aktueller_schritt < 3):
         return {
             "status": "ok",
             "text": anfrage.frage,
@@ -285,13 +336,14 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
                 "kategorie": kat,
                 "leistung": leistung,
                 "tag": "",
+                "uhrzeit": "",
                 "freie_zeiten": [],
                 "gebucht": False
             }
         }
 
     # FALL D: Nur Kategorie (Damen/Herren) bekannt -> Nach Leistung 3, 4 oder 5 fragen
-    if kat and not leistung and anfrage.aktueller_kategorie != kat:
+    if kat and not leistung and anfrage.aktuelle_kategorie != kat:
         if kat == "Damen":
             antwort = "Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt und Föhnen, Nummer 4 für Färben und Schneiden, oder Nummer 5 für Waschen und Legen."
         else:
@@ -304,6 +356,7 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
                 "kategorie": kat,
                 "leistung": "",
                 "tag": "",
+                "uhrzeit": "",
                 "freie_zeiten": [],
                 "gebucht": False
             }
@@ -317,7 +370,6 @@ def verarbeite_kundenwunsch(anfrage: TextAnfrage) -> dict:
     user_text = anfrage.frage.strip()
     daten = lade_daten()
 
-    # 1. Zuerst schnelle lokale Erkennung & Direktbuchung prüfen
     lokal = schnelle_vorverarbeitung(anfrage, daten)
     if lokal is not None:
         return lokal
@@ -347,6 +399,7 @@ Bisheriger Gesprächsstand im Frontend:
 - Gewählte Kategorie: "{anfrage.aktuelle_kategorie or 'noch offen'}"
 - Gewählte Leistung: "{anfrage.aktuelle_leistung or 'noch offen'}"
 - Gewählter Tag (YYYY-MM-DD): "{anfrage.aktueller_tag or 'noch offen'}"
+- Gewählte Uhrzeit: "{anfrage.aktuelle_uhrzeit or 'noch offen'}"
 
 Verfügbare Friseur-Leistungen:
 {json.dumps(daten["leistungen"], ensure_ascii=False)}
@@ -358,8 +411,9 @@ Deine Aufgaben:
 1. Analysiere die neue Aussage des Kunden: "{user_text}".
 2. Übernimm bereits bekannte Werte aus dem Gesprächsstand, falls der Kunde sie nicht ändert.
 3. Wenn Leistung und Tag klar sind, schlage in 'antwort_text' maximal 3 freie Uhrzeiten vor und liste dieselben Uhrzeiten in 'vorgeschlagene_zeiten' (z.B. ["09:00", "11:00"]).
-4. Wenn der Kunde einem konkreten Termin zustimmt oder eine freie Uhrzeit nennt, setze 'buchung_bestaetigt' auf true, trage 'erkannter_tag' (YYYY-MM-DD), 'gebuchte_uhrzeit' (HH:MM) und 'erkannte_leistung' ein und bestätige die Buchung herzlich.
-5. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen.
+4. Wenn Leistung, Tag und Uhrzeit klar sind, aber noch kein Kundenname vorliegt, setze 'buchung_bestaetigt' auf false, trage 'gebuchte_uhrzeit' ein und frage freundlich nach dem Namen des Kunden.
+5. Wenn auch der Kundenname genannt wurde, setze 'buchung_bestaetigt' auf true und bestätige die Buchung herzlich.
+6. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen.
 """
 
     ergebnis = None
@@ -398,6 +452,7 @@ Deine Aufgaben:
                 "kategorie": anfrage.aktuelle_kategorie,
                 "leistung": anfrage.aktuelle_leistung,
                 "tag": anfrage.aktueller_tag,
+                "uhrzeit": anfrage.aktuelle_uhrzeit,
                 "freie_zeiten": [],
                 "gebucht": False
             }
@@ -406,11 +461,12 @@ Deine Aufgaben:
     kategorie = ergebnis.get("erkannte_kategorie") or anfrage.aktuelle_kategorie
     leistung = ergebnis.get("erkannte_leistung") or anfrage.aktuelle_leistung
     tag = ergebnis.get("erkannter_tag") or anfrage.aktueller_tag
+    uhrzeit = ergebnis.get("gebuchte_uhrzeit") or anfrage.aktuelle_uhrzeit
 
-    if ergebnis.get("buchung_bestaetigt") and tag and ergebnis.get("gebuchte_uhrzeit"):
+    if ergebnis.get("buchung_bestaetigt") and tag and uhrzeit:
         neuer_termin = {
             "datum": tag,
-            "uhrzeit": ergebnis["gebuchte_uhrzeit"],
+            "uhrzeit": uhrzeit,
             "leistung": leistung or "Haarschnitt",
             "kunde": ergebnis.get("kundenname") or "Sprach-Kunde"
         }
@@ -435,6 +491,8 @@ Deine Aufgaben:
             "kategorie": kategorie,
             "leistung": leistung,
             "tag": tag,
+            "uhrzeit": uhrzeit,
+            "kundenname": ergebnis.get("kundenname", ""),
             "freie_zeiten": ergebnis.get("vorgeschlagene_zeiten", []),
             "gebucht": ergebnis.get("buchung_bestaetigt", False)
         }
@@ -505,7 +563,7 @@ async def manuell_buchen(buchung: ManuelleBuchung):
     speichere_daten(daten)
     return {
         "status": "ok",
-        "answer": f"Vielen Dank! Ihr Termin für {buchung.leistung} am {buchung.datum} um {buchung.uhrzeit} Uhr ist fest gebucht."
+        "answer": f"Vielen Dank, {buchung.kunde}! Ihr Termin für {buchung.leistung} am {buchung.datum} um {buchung.uhrzeit} Uhr ist fest gebucht."
     }
 
 @app.delete("/termin/{datum}/{uhrzeit}")

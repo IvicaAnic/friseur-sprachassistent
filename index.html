@@ -1,867 +1,578 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Salon Schnittpunkt – KI-Sprach-Terminbuchung</title>
-  <style>
-    :root {
-      --primary: #1a2a6c;
-      --primary-light: #2b44a8;
-      --accent-red: #d32f2f;
-      --accent-red-hover: #b71c1c;
-      --accent-green: #2e7d32;
-      --accent-green-hover: #1b5e20;
-      --bg: #f4f6f9;
-      --card-bg: #ffffff;
-      --text: #1c1e21;
-      --border: #d0d7de;
-    }
-
-    * {
-      box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    body {
-      margin: 0;
-      padding: 16px;
-      background-color: var(--bg);
-      color: var(--text);
-      display: flex;
-      justify-content: center;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 680px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .author-bar {
-      background: #101935;
-      color: #e2e8f0;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .author-bar a {
-      color: #93c5fd;
-      text-decoration: none;
-    }
-
-    header {
-      background: var(--primary);
-      color: #fff;
-      padding: 20px;
-      border-radius: 14px;
-      text-align: center;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    }
-
-    header h1 {
-      margin: 0 0 6px 0;
-      font-size: 1.5rem;
-    }
-
-    header p {
-      margin: 0;
-      font-size: 1rem;
-      opacity: 0.9;
-    }
-
-    .card {
-      background: var(--card-bg);
-      border-radius: 14px;
-      padding: 20px;
-      border: 2px solid var(--border);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-    }
-
-    .mic-btn {
-      width: 100%;
-      padding: 22px;
-      font-size: 1.35rem;
-      font-weight: 700;
-      color: #fff;
-      background: var(--accent-red);
-      border: none;
-      border-radius: 12px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      transition: background 0.2s, transform 0.1s;
-    }
-
-    .mic-btn:hover {
-      background: var(--accent-red-hover);
-    }
-
-    .mic-btn.recording {
-      background: #ff6f00;
-      animation: pulse 1.2s infinite;
-    }
-
-    @keyframes pulse {
-      0% { transform: scale(1); }
-      50% { transform: scale(1.02); }
-      100% { transform: scale(1); }
-    }
-
-    .transcript-box {
-      margin-top: 12px;
-      text-align: center;
-      font-size: 1rem;
-      color: #444;
-      min-height: 24px;
-    }
-
-    .assistant-box {
-      margin-top: 14px;
-      padding: 16px;
-      border: 2px solid var(--primary);
-      border-radius: 12px;
-      background: #f8faff;
-      font-size: 1.2rem;
-      line-height: 1.5;
-      font-weight: 500;
-    }
-
-    .repeat-btn {
-      margin-top: 14px;
-      width: 100%;
-      padding: 14px;
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: var(--primary);
-      background: #fff;
-      border: 2px solid var(--primary);
-      border-radius: 10px;
-      cursor: pointer;
-    }
-
-    .repeat-btn:hover {
-      background: #eef2ff;
-    }
-
-    .step-title {
-      text-align: center;
-      color: var(--primary);
-      font-size: 1.3rem;
-      margin: 0 0 16px 0;
-    }
-
-    .choice-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .choice-btn {
-      width: 100%;
-      padding: 16px 18px;
-      background: #fff;
-      border: 2px solid var(--primary);
-      border-radius: 12px;
-      font-size: 1.15rem;
-      font-weight: 600;
-      color: var(--text);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      text-align: left;
-      transition: background 0.15s;
-    }
-
-    .choice-btn:hover {
-      background: #eef2ff;
-    }
-
-    .choice-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .badge-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: var(--primary);
-      color: #fff;
-      font-weight: 700;
-      font-size: 1.1rem;
-      flex-shrink: 0;
-    }
-
-    .price-tag {
-      background: #eef2ff;
-      color: var(--primary);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 1rem;
-      white-space: nowrap;
-    }
-
-    .back-btn {
-      margin-top: 16px;
-      width: 100%;
-      padding: 14px;
-      font-size: 1.05rem;
-      font-weight: 600;
-      background: #e4e7ec;
-      color: #1c1e21;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-    }
-
-    .back-btn:hover {
-      background: #d0d5dd;
-    }
-
-    .day-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .day-btn {
-      padding: 14px 10px;
-      border: 2px solid var(--primary);
-      border-radius: 10px;
-      background: #fff;
-      font-size: 1.05rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-    }
-
-    .day-btn.active {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    .time-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-      gap: 10px;
-      margin-top: 10px;
-    }
-
-    .time-btn {
-      padding: 16px 10px;
-      background: var(--accent-green);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      font-size: 1.15rem;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-    }
-
-    .time-btn:hover {
-      background: var(--accent-green-hover);
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .status-pill {
-      display: inline-block;
-      background: #e8f5e9;
-      color: #1b5e20;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-weight: 600;
-      margin-bottom: 12px;
-      font-size: 0.95rem;
-    }
-
-    .info-section {
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 20px;
-      border: 1px solid var(--border);
-      font-size: 0.98rem;
-      line-height: 1.55;
-      color: #2d3748;
-    }
-
-    .info-section summary {
-      font-weight: 700;
-      font-size: 1.1rem;
-      color: var(--primary);
-      cursor: pointer;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .info-section summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .info-section h3 {
-      color: var(--primary);
-      font-size: 1.05rem;
-      margin: 16px 0 8px 0;
-    }
-
-    .info-section ol,
-    .info-section ul {
-      margin: 0 0 12px 0;
-      padding-left: 20px;
-    }
-
-    .info-section li {
-      margin-bottom: 6px;
-    }
-
-    .footer-links {
-      text-align: center;
-      font-size: 0.98rem;
-      padding: 8px 0 16px 0;
-    }
-
-    .footer-links a {
-      color: var(--primary);
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .footer-links a:hover {
-      text-decoration: underline;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salon Schnittpunkt – Sprach-Terminbuchung</title>
+    <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: #f1f5f9; color: #0f172a; margin: 0; padding: 14px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 680px; }
+        .dev-bar { text-align: center; font-size: 0.85rem; color: #475569; margin-bottom: 10px; }
+        .header { background: #1e296b; color: white; padding: 22px 18px; border-radius: 16px; text-align: center; margin-bottom: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); }
+        .header h1 { margin: 0 0 6px 0; font-size: 1.55rem; }
+        .header p { margin: 0; font-size: 0.98rem; opacity: 0.9; }
+        .card { background: white; border: 2px solid #cbd5e1; border-radius: 16px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .mic-btn { width: 100%; background: #c81e1e; color: white; border: none; border-radius: 12px; padding: 20px; font-size: 1.35rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background 0.2s, transform 0.1s; }
+        .mic-btn:hover { background: #b91c1c; }
+        .mic-btn.recording { background: #047857; animation: pulse 1.2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+        .recognized-text { text-align: center; margin: 12px 0; font-size: 1.05rem; color: #334155; min-height: 24px; }
+        .speech-box { border: 2px solid #1e296b; border-radius: 12px; padding: 16px; background: #f8fafc; }
+        .speech-text { font-size: 1.2rem; line-height: 1.5; margin: 0 0 14px 0; color: #0f172a; font-weight: 500; }
+        .repeat-btn { width: 100%; background: white; color: #1e296b; border: 2px solid #1e296b; border-radius: 10px; padding: 12px; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+        .repeat-btn:hover { background: #eff6ff; }
+        .step-title { text-align: center; color: #1e296b; font-size: 1.35rem; margin: 0 0 16px 0; }
+        .choice-btn { width: 100%; background: white; border: 2px solid #1e296b; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; font-size: 1.2rem; font-weight: 700; color: #0f172a; cursor: pointer; display: flex; align-items: center; justify-content: space-between; text-align: left; }
+        .choice-btn:hover { background: #eff6ff; }
+        .choice-left { display: flex; align-items: center; gap: 14px; }
+        .badge-num { background: #1e296b; color: white; width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+        .price-tag { background: #e2e8f0; color: #1e296b; padding: 6px 12px; border-radius: 8px; font-size: 1rem; font-weight: 700; }
+        .back-btn { width: 100%; background: #e2e8f0; color: #1e296b; border: none; border-radius: 10px; padding: 14px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin-top: 6px; }
+        .back-btn:hover { background: #cbd5e1; }
+        .day-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+        .day-btn { background: white; border: 2px solid #1e296b; border-radius: 10px; padding: 14px 10px; font-size: 1.05rem; font-weight: 700; color: #1e296b; cursor: pointer; text-align: center; }
+        .day-btn.active { background: #1e296b; color: white; }
+        .time-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+        .time-btn { background: #15803d; color: white; border: none; border-radius: 10px; padding: 14px 8px; font-size: 1.15rem; font-weight: 700; cursor: pointer; }
+        .time-btn:hover { background: #166534; }
+        .selected-pill { display: inline-block; background: #dbeafe; color: #1e3a8a; padding: 6px 12px; border-radius: 8px; font-weight: 700; margin: 0 6px 10px 0; font-size: 0.95rem; }
+        .name-input { width: 100%; padding: 16px; font-size: 1.25rem; border: 2px solid #1e296b; border-radius: 12px; margin-bottom: 12px; }
+        .confirm-btn { width: 100%; background: #15803d; color: white; border: none; border-radius: 12px; padding: 18px; font-size: 1.25rem; font-weight: 700; cursor: pointer; margin-bottom: 10px; }
+        .confirm-btn:hover { background: #166534; }
+        .success-box { background: #dcfce7; border: 2px solid #15803d; color: #14532d; padding: 18px; border-radius: 12px; text-align: center; font-size: 1.2rem; font-weight: 700; margin-bottom: 14px; }
+        .info-details { background: white; border: 2px solid #cbd5e1; border-radius: 16px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .info-summary { font-size: 1.1rem; font-weight: 700; color: #1e296b; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+        .info-summary::-webkit-details-marker { display: none; }
+        .info-content { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0; font-size: 0.98rem; line-height: 1.55; color: #334155; }
+        .info-content h3 { color: #1e296b; font-size: 1.05rem; margin: 14px 0 8px 0; }
+        .info-content h3:first-child { margin-top: 0; }
+        .info-content ol, .info-content ul { padding-left: 20px; margin: 0 0 12px 0; }
+        .info-content li { margin-bottom: 6px; }
+        .hidden { display: none !important; }
+    </style>
 </head>
 <body>
-  <div class="container">
-    <!-- Entwickler-Info -->
-    <div class="author-bar">
-      <span>👤 <strong>Ivica Anic</strong> &nbsp;|&nbsp; 📱 <a href="tel:+4915235862002">+49 152 35862002</a> &nbsp;|&nbsp; 📧 <a href="mailto:delfa.anic@gmail.com">delfa.anic@gmail.com</a></span>
-      <span>25 Jahre Software-Ingenieur · 3 Jahre KI-Entwickler</span>
+<div class="container">
+    <div class="dev-bar">
+        Entwickelt mit Python, FastAPI &amp; KI · <a href="/salon" style="color:#1e296b; font-weight:700;">Zur Salon-Kalenderansicht →</a>
     </div>
 
-    <header>
-      <h1>✂ Salon Schnittpunkt – Sprach-Terminbuchung</h1>
-      <p>Barrierefreie KI-Terminvergabe per Sprache &amp; großen Tasten</p>
-    </header>
+    <div class="header">
+        <h1>✂ Salon Schnittpunkt – Sprach-Terminbuchung</h1>
+        <p>Barrierefreie KI-Terminvergabe per Sprache &amp; großen Tasten</p>
+    </div>
 
-    <!-- Sprachsteuerung & Ansage -->
     <div class="card">
-      <button id="micBtn" class="mic-btn">🎙 Hier tippen &amp; sprechen</button>
-      <div id="transcriptBox" class="transcript-box">
-        Tippen Sie auf den roten Knopf oder wählen Sie unten eine Nummer.
-      </div>
-      <div class="assistant-box">
-        <div id="assistantText">
-          Guten Tag! Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.
+        <button id="micBtn" class="mic-btn" onclick="toggleSpeech()">
+            <span id="micIcon">🎤</span> <span id="micLabel">Hier tippen &amp; sprechen</span>
+        </button>
+        <div id="recognizedDisplay" class="recognized-text"></div>
+        <div class="speech-box">
+            <p id="assistantText" class="speech-text">Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.</p>
+            <button class="repeat-btn" onclick="speakText(currentAssistantMessage)">🔊 Nochmal vorlesen (Wiederholen)</button>
         </div>
-        <button id="repeatBtn" class="repeat-btn">🔊 Nochmal vorlesen (Wiederholen)</button>
-      </div>
     </div>
 
-    <!-- SCHRITT 1: Damen / Herren -->
-    <div id="step1" class="card">
-      <h2 class="step-title">Schritt 1: Für wen ist der Termin?</h2>
-      <div class="choice-list">
-        <button class="choice-btn" onclick="selectKategorie('Damen')">
-          <span class="choice-left"><span class="badge-num">1</span> Damen</span>
-          <span>➔</span>
-        </button>
-        <button class="choice-btn" onclick="selectKategorie('Herren')">
-          <span class="choice-left"><span class="badge-num">2</span> Herren</span>
-          <span>➔</span>
-        </button>
-      </div>
+    <div class="card">
+        <!-- SCHRITT 1: Damen / Herren -->
+        <div id="step1">
+            <h2 class="step-title">Schritt 1: Für wen ist der Termin?</h2>
+            <button class="choice-btn" onclick="selectCategory('Damen')">
+                <span class="choice-left"><span class="badge-num">1</span> Damen</span>
+                <span>→</span>
+            </button>
+            <button class="choice-btn" onclick="selectCategory('Herren')">
+                <span class="choice-left"><span class="badge-num">2</span> Herren</span>
+                <span>→</span>
+            </button>
+        </div>
+
+        <!-- SCHRITT 2: Leistungen -->
+        <div id="step2" class="hidden">
+            <h2 id="step2Title" class="step-title">Schritt 2: Leistungen</h2>
+            <div id="servicesList"></div>
+            <button class="back-btn" onclick="goToStep(1)">← Zurück zu Damen / Herren</button>
+        </div>
+
+        <!-- SCHRITT 3: Tag & Uhrzeit -->
+        <div id="step3" class="hidden">
+            <div><span id="chosenServiceBadge" class="selected-pill"></span></div>
+            <h2 class="step-title">Schritt 3: Welcher Tag &amp; welche Uhrzeit?</h2>
+            <div id="daysGrid" class="day-grid"></div>
+            <div id="timesSection" class="hidden">
+                <p style="font-weight:700; margin-bottom:8px;">Freie Uhrzeiten (antippen oder sprechen):</p>
+                <div id="timesGrid" class="time-grid"></div>
+            </div>
+            <button class="back-btn" onclick="goToStep(2)">← Zurück zur Leistung</button>
+        </div>
+
+        <!-- SCHRITT 4: Kundenname -->
+        <div id="step4" class="hidden">
+            <div>
+                <span id="summaryServiceBadge" class="selected-pill"></span>
+                <span id="summaryDateTimeBadge" class="selected-pill"></span>
+            </div>
+            <h2 class="step-title">Schritt 4: Ihr Name für den Termin</h2>
+            <p style="font-size:1.05rem; color:#334155; margin-bottom:12px;">
+                Sprechen Sie jetzt Ihren Namen über den roten Knopf oben – oder tippen Sie ihn hier ein:
+            </p>
+            <input type="text" id="customerNameInput" class="name-input" placeholder="z. B. Frau Müller oder Herr Weber" onkeydown="if(event.key==='Enter') confirmBookingWithName()">
+            <button class="confirm-btn" onclick="confirmBookingWithName()">✔ Termin jetzt verbindlich buchen</button>
+            <button class="back-btn" onclick="goToStep(3)">← Zurück zu Tag &amp; Uhrzeit</button>
+        </div>
+
+        <!-- SCHRITT 5: Bestätigung -->
+        <div id="step5" class="hidden">
+            <div id="bookingConfirmation" class="success-box"></div>
+            <button class="choice-btn" style="justify-content:center;" onclick="resetAll()">🔄 Neuen Termin buchen</button>
+        </div>
     </div>
 
-    <!-- SCHRITT 2: Leistungen -->
-    <div id="step2" class="card hidden">
-      <h2 id="step2Title" class="step-title">Schritt 2: Was dürfen wir tun?</h2>
-      <div id="serviceList" class="choice-list"></div>
-      <button class="back-btn" onclick="goToStep(1)">⬅ Zurück zu Damen / Herren</button>
-    </div>
+    <details class="info-details" open>
+        <summary class="info-summary">
+            <span>ℹ️ So funktioniert diese App (Einfach &amp; technisch erklärt)</span>
+            <span>▼</span>
+        </summary>
+        <div class="info-content">
+            <h3>👋 So buchen Sie Ihren Termin (einfach erklärt):</h3>
+            <ol>
+                <li><strong>Wie am Telefon:</strong> Wählen Sie <strong>1 für Damen</strong> oder <strong>2 für Herren</strong> – entweder per Fingertipp oder indem Sie auf den roten Knopf tippen und die Zahl oder direkt Ihren Wunsch (z. B. <em>„Damenhaarschnitt und Föhnen“</em>) aussprechen.</li>
+                <li><strong>Leistung &amp; Uhrzeit wählen:</strong> Nennen oder tippen Sie Ihre gewünschte Behandlung, den Tag und die Uhrzeit (z. B. <em>„Morgen um 12 Uhr“</em>).</li>
+                <li><strong>Namen nennen &amp; fertig:</strong> Sagen oder tippen Sie zum Schluss Ihren Namen, damit der Salon Ihren Termin fest eintragen kann.</li>
+            </ol>
 
-    <!-- SCHRITT 3: Tag & Uhrzeit -->
-    <div id="step3" class="card hidden">
-      <div id="selectedServiceBadge" class="status-pill"></div>
-      <h2 class="step-title">Schritt 3: Welcher Tag passt Ihnen?</h2>
-      <div id="dayGrid" class="day-grid"></div>
-      <h3>Freie Uhrzeiten (antippen zum Buchen):</h3>
-      <div id="timeGrid" class="time-grid"></div>
-      <button class="back-btn" onclick="goToStep(2)">⬅ Zurück zur Leistung</button>
-    </div>
-
-    <!-- SCHRITT 4: Bestätigung -->
-    <div id="step4" class="card hidden" style="text-align: center;">
-      <h2 class="step-title" style="color: var(--accent-green);">✅ Ihr Termin ist gebucht!</h2>
-      <p id="bookingSummary" style="font-size: 1.2rem; line-height: 1.5;"></p>
-      <button class="mic-btn" style="background: var(--primary); margin-top: 12px;" onclick="resetApp()">
-        🔄 Neuen Termin vereinbaren
-      </button>
-    </div>
-
-    <!-- Infotext: So funktioniert diese App -->
-    <details class="info-section" open>
-      <summary>
-        <span>ℹ So funktioniert diese App (Einfach &amp; technisch erklärt)</span>
-        <span>▾</span>
-      </summary>
-
-      <h3>👋 So buchen Sie Ihren Termin (einfach erklärt):</h3>
-      <ol>
-        <li><strong>Wie am Telefon:</strong> Wählen Sie <strong>1</strong> für Damen oder <strong>2</strong> für Herren – entweder per Fingertipp oder indem Sie auf den roten Knopf tippen und die Zahl oder direkt Ihren Wunsch (z. B. <em>„Damenhaarschnitt und Föhnen“</em>) sagen.</li>
-        <li><strong>Vorlese-Hilfe:</strong> Die App liest jeden Schritt ruhig vor. Mit <strong>„Nochmal vorlesen“</strong> hören Sie die Ansage jederzeit erneut.</li>
-        <li><strong>Uhrzeit antippen:</strong> Zum Schluss tippen Sie einfach auf eine freie grüne Uhrzeit – Ihr Termin ist sofort eingetragen.</li>
-      </ol>
-
-      <h3>⚙ Technik im Hintergrund (FastAPI + Gemini KI):</h3>
-      <ul>
-        <li><strong>Spracherkennung (/transcribe &amp; Web Speech API):</strong> Wandelt gesprochene Zahlen oder ganze Sätze direkt in Text um – inklusive automatischem Mikrofon-Fallback für Browser wie Firefox.</li>
-        <li><strong>Google Gemini KI:</strong> Versteht freie Wünsche (z. B. <em>„Morgen um 14 Uhr“</em> oder kleine Hörfehler) und gleicht sie live mit den offenen Salon-Zeiten ab.</li>
-        <li><strong>Live-Terminbuch:</strong> Gebuchte Termine werden sofort gespeichert und erscheinen live im Terminplan der Friseurin.</li>
-      </ul>
+            <h3>⚙️ Technische Architektur (für Interessierte):</h3>
+            <ul>
+                <li><strong>Backend &amp; API:</strong> Entwickelt mit Python und <strong>FastAPI</strong>. Die App verarbeitet sowohl natürliche Sprache als auch klassische Touch-Eingaben synchron über REST-Endpunkte (<code>/ask-text</code>, <code>/transcribe</code>, <code>/buchen</code>).</li>
+                <li><strong>Hybride Spracherkennung:</strong> Unterstützt die Browser-eigene Web Speech API (Chrome, Safari, Edge) sowie einen automatischen WAV-Mikrofon-Fallback auf <code>/transcribe</code> für Browser wie Firefox.</li>
+                <li><strong>Live-Terminkalender:</strong> Alle gebuchten Termine werden in Echtzeit geprüft und sind parallel in der <a href="/salon" style="color:#1e296b; font-weight:700;">Salon-Ansicht</a> sichtbar.</li>
+            </ul>
+        </div>
     </details>
+</div>
 
-    <div class="footer-links">
-      <a href="/salon" target="_blank">📋 Demo-Info: Gespeicherte Termine &amp; Friseurin-Ansicht (Kalender öffnen)</a>
-    </div>
-  </div>
-
-  <script>
-    // --- APP-ZUSTAND ---
+<script>
+    let salonData = { oeffnungszeiten: [], leistungen: [], gebuchte_termine: [] };
     let state = {
-      step: 1,
-      kategorie: "",
-      leistung: "",
-      tag: "",
-      salonDaten: null,
-      lastMessage: "Guten Tag! Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren."
+        step: 1,
+        category: "",
+        service: "",
+        day: "",
+        time: "",
+        customerName: ""
     };
-
+    let currentAssistantMessage = "Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.";
     const WOCHENTAGE = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
-    // --- INITIALISIERUNG ---
-    async function init() {
-      await ladeSalonDaten();
-      renderDays();
+    async function loadData() {
+        try {
+            const res = await fetch("/daten");
+            salonData = await res.json();
+        } catch (e) {
+            console.error("Fehler beim Laden der Daten:", e);
+        }
     }
 
-    async function ladeSalonDaten() {
-      try {
-        const res = await fetch("/daten");
-        state.salonDaten = await res.json();
-      } catch (err) {
-        console.error("Fehler beim Laden der Salondaten:", err);
-      }
-    }
-
-    // --- SPRACHAUSGABE ---
-    function speak(text) {
-      state.lastMessage = text;
-      document.getElementById("assistantText").innerText = text;
-      if ("speechSynthesis" in window) {
+    function speakText(text) {
+        if (!("speechSynthesis" in window)) return;
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = "de-DE";
         utterance.rate = 0.95;
         window.speechSynthesis.speak(utterance);
-      }
     }
 
-    document.getElementById("repeatBtn").addEventListener("click", () => {
-      speak(state.lastMessage);
-    });
-
-    // --- NAVIGATION & UI-UPDATES ---
-    function goToStep(stepNum, skipSpeak = false) {
-      state.step = stepNum;
-      ["step1", "step2", "step3", "step4"].forEach((id, idx) => {
-        document.getElementById(id).classList.toggle("hidden", idx + 1 !== stepNum);
-      });
-
-      if (stepNum === 1 && !skipSpeak) {
-        state.kategorie = "";
-        state.leistung = "";
-        state.tag = "";
-        speak("Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.");
-      } else if (stepNum === 2) {
-        renderServices();
-        if (!skipSpeak) {
-          if (state.kategorie === "Damen") {
-            speak("Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt & Föhnen, Nummer 4 für Färben & Schneiden, Nummer 5 für Waschen & Legen.");
-          } else {
-            speak("Sie haben Herren gewählt. Bitte wählen Sie jetzt: Nummer 3 für Herrenhaarschnitt, Nummer 4 für Herrenhaarschnitt & Bartpflege, Nummer 5 für Bartpflege.");
-          }
-        }
-      } else if (stepNum === 3) {
-        document.getElementById("selectedServiceBadge").innerText =
-          `Gewählt: ${state.leistung}`;
-        if (!state.tag) {
-          const firstValidBtn = document.querySelector(".day-btn");
-          if (firstValidBtn) {
-            state.tag = firstValidBtn.dataset.iso;
-          }
-        }
-        renderDays();
-        renderTimes();
-        if (!skipSpeak) {
-          speak(`Sie haben ${state.leistung} gewählt. Welcher Tag und welche Uhrzeit passen Ihnen?`);
-        }
-      }
+    function setAssistantMessage(text, autoSpeak = true) {
+        currentAssistantMessage = text;
+        document.getElementById("assistantText").textContent = text;
+        if (autoSpeak) speakText(text);
     }
 
-    function selectKategorie(kat, skipSpeak = false) {
-      state.kategorie = kat;
-      state.leistung = "";
-      goToStep(2, skipSpeak);
+    function goToStep(stepNum) {
+        state.step = stepNum;
+        ["step1", "step2", "step3", "step4", "step5"].forEach((id, idx) => {
+            document.getElementById(id).classList.toggle("hidden", (idx + 1) !== stepNum);
+        });
+
+        if (stepNum === 1) {
+            setAssistantMessage("Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.");
+        } else if (stepNum === 2) {
+            renderServices();
+        } else if (stepNum === 3) {
+            document.getElementById("chosenServiceBadge").textContent = "Gewählt: " + state.service;
+            renderDays();
+        } else if (stepNum === 4) {
+            document.getElementById("summaryServiceBadge").textContent = state.service;
+            document.getElementById("summaryDateTimeBadge").textContent = formatDayShort(state.day) + " um " + state.time + " Uhr";
+            document.getElementById("customerNameInput").value = "";
+            setTimeout(() => document.getElementById("customerNameInput").focus(), 100);
+        }
+    }
+
+    function selectCategory(cat, customPrompt = null) {
+        state.category = cat;
+        state.service = "";
+        state.day = "";
+        state.time = "";
+        goToStep(2);
+        if (customPrompt) {
+            setAssistantMessage(customPrompt);
+        } else if (cat === "Damen") {
+            setAssistantMessage("Sie haben Damen gewählt. Bitte wählen Sie jetzt: Nummer 3 für Damenhaarschnitt & Föhnen, Nummer 4 für Färben & Schneiden, Nummer 5 für Waschen & Legen.");
+        } else {
+            setAssistantMessage("Sie haben Herren gewählt. Bitte wählen Sie jetzt: Nummer 3 für Herrenhaarschnitt, Nummer 4 für Herrenhaarschnitt & Bartpflege, Nummer 5 für Bartpflege.");
+        }
     }
 
     function renderServices() {
-      const list = document.getElementById("serviceList");
-      const title = document.getElementById("step2Title");
-      title.innerText = `Schritt 2: Leistungen für ${state.kategorie}`;
-      list.innerHTML = "";
+        document.getElementById("step2Title").textContent = `Schritt 2: Leistungen für ${state.category}`;
+        const listEl = document.getElementById("servicesList");
+        listEl.innerHTML = "";
 
-      if (!state.salonDaten) return;
-      const filtered = state.salonDaten.leistungen.filter(l => l.kategorie === state.kategorie);
+        const filtered = salonData.leistungen.filter(l => {
+            if (l.kategorie) return l.kategorie === state.category;
+            return state.category === "Herren"
+                ? (l.name.includes("Herren") || l.name.includes("Bart"))
+                : (!l.name.includes("Herren") && !l.name.includes("Bart"));
+        });
 
-      filtered.forEach((item, index) => {
-        const num = index + 3;
-        const btn = document.createElement("button");
-        btn.className = "choice-btn";
-        btn.innerHTML = `
-          <span class="choice-left">
-            <span class="badge-num">${num}</span>
-            <span>${item.name}</span>
-          </span>
-          <span class="price-tag">${item.preis}</span>
-        `;
-        btn.onclick = () => {
-          state.leistung = item.name;
-          goToStep(3);
-        };
-        list.appendChild(btn);
-      });
+        filtered.forEach((item, index) => {
+            const num = index + 3;
+            const btn = document.createElement("button");
+            btn.className = "choice-btn";
+            btn.innerHTML = `
+                <span class="choice-left"><span class="badge-num">${num}</span> ${item.name}</span>
+                <span class="price-tag">${item.preis}</span>
+            `;
+            btn.onclick = () => selectService(item.name);
+            listEl.appendChild(btn);
+        });
+    }
+
+    function selectService(serviceName, customPrompt = null) {
+        state.service = serviceName;
+        if (!state.category) {
+            state.category = (serviceName.includes("Herren") || serviceName.includes("Bart")) ? "Herren" : "Damen";
+        }
+        goToStep(3);
+        setAssistantMessage(customPrompt || `Sie haben ${serviceName} gewählt. Welcher Tag und welche Uhrzeit passen Ihnen?`);
+    }
+
+    function formatDayShort(iso) {
+        if (!iso) return "";
+        const [y, m, d] = iso.split("-");
+        const dt = new Date(Number(y), Number(m) - 1, Number(d));
+        return `${WOCHENTAGE[dt.getDay()]} ${d}.${m}.`;
     }
 
     function renderDays() {
-      const grid = document.getElementById("dayGrid");
-      grid.innerHTML = "";
-      const today = new Date();
+        const grid = document.getElementById("daysGrid");
+        grid.innerHTML = "";
+        const today = new Date();
 
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
-        if (d.getDay() === 0) continue;
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(today);
+            d.setDate(today.getDate() + i);
+            if (d.getDay() === 0) continue;
 
-        const iso = d.toISOString().split("T")[0];
-        const dayName = i === 0 ? "Heute" : i === 1 ? "Morgen" : WOCHENTAGE[d.getDay()];
-        const dateLabel = d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+            const iso = d.toISOString().split("T")[0];
+            const labelTop = i === 0 ? "Heute" : (i === 1 ? "Morgen" : WOCHENTAGE[d.getDay()]);
+            const labelDate = d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
 
-        const btn = document.createElement("button");
-        btn.className = "day-btn" + (state.tag === iso ? " active" : "");
-        btn.dataset.iso = iso;
-        btn.innerHTML = `${dayName}<br><small>${dateLabel}</small>`;
-        btn.onclick = () => {
-          state.tag = iso;
-          renderDays();
-          renderTimes();
-        };
-        grid.appendChild(btn);
-      }
+            const btn = document.createElement("button");
+            btn.className = "day-btn" + (state.day === iso ? " active" : "");
+            btn.innerHTML = `${labelTop}<br><span style="font-size:0.9rem;font-weight:400;">${labelDate}</span>`;
+            btn.onclick = () => selectDay(iso);
+            grid.appendChild(btn);
+        }
+
+        if (state.day) {
+            renderTimes(state.day);
+        } else {
+            document.getElementById("timesSection").classList.add("hidden");
+        }
     }
 
-    function renderTimes() {
-      const grid = document.getElementById("timeGrid");
-      grid.innerHTML = "";
-      if (!state.salonDaten || !state.tag) return;
-
-      const belegt = state.salonDaten.gebuchte_termine
-        .filter(t => t.datum === state.tag)
-        .map(t => t.uhrzeit);
-
-      const frei = state.salonDaten.oeffnungszeiten.filter(z => !belegt.includes(z));
-
-      if (frei.length === 0) {
-        grid.innerHTML = "<p>An diesem Tag sind leider alle Termine ausgebucht.</p>";
-        return;
-      }
-
-      frei.forEach(zeit => {
-        const btn = document.createElement("button");
-        btn.className = "time-btn";
-        btn.innerText = `${zeit} Uhr`;
-        btn.onclick = () => bookAppointment(state.tag, zeit);
-        grid.appendChild(btn);
-      });
+    function selectDay(isoDate, customPrompt = null) {
+        state.day = isoDate;
+        state.time = "";
+        renderDays();
+        renderTimes(isoDate);
+        if (customPrompt) {
+            setAssistantMessage(customPrompt);
+        } else {
+            setAssistantMessage(`Welche Uhrzeit am ${formatDayShort(isoDate)} passt Ihnen? Tippen oder sagen Sie die gewünschte Stunde.`);
+        }
     }
 
-    async function bookAppointment(datum, uhrzeit) {
-      const res = await fetch("/buchen", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          datum: datum,
-          uhrzeit: uhrzeit,
-          leistung: state.leistung || "Haarschnitt",
-          kunde: "App-Kunde"
-        })
-      });
-      const data = await res.json();
-      if (data.status === "ok") {
-        await ladeSalonDaten();
-        document.getElementById("bookingSummary").innerText = data.answer;
-        goToStep(4, true);
-        speak(data.answer);
-      } else {
-        speak(data.answer);
-      }
+    function renderTimes(isoDate, suggestedTimes = null) {
+        const section = document.getElementById("timesSection");
+        const grid = document.getElementById("timesGrid");
+        grid.innerHTML = "";
+
+        const booked = salonData.gebuchte_termine
+            .filter(t => t.datum === isoDate)
+            .map(t => t.uhrzeit);
+
+        const free = (suggestedTimes && suggestedTimes.length > 0)
+            ? suggestedTimes.filter(z => !booked.includes(z))
+            : salonData.oeffnungszeiten.filter(z => !booked.includes(z));
+
+        section.classList.remove("hidden");
+        if (free.length === 0) {
+            grid.innerHTML = "<p style='grid-column:1/-1; color:#b91c1c; font-weight:700;'>An diesem Tag sind leider keine Termine mehr frei.</p>";
+            return;
+        }
+
+        free.forEach(time => {
+            const btn = document.createElement("button");
+            btn.className = "time-btn";
+            btn.textContent = `${time} Uhr`;
+            btn.onclick = () => selectTimeAndAskName(time);
+            grid.appendChild(btn);
+        });
     }
 
-    function resetApp() {
-      state.kategorie = "";
-      state.leistung = "";
-      state.tag = "";
-      goToStep(1);
+    function selectTimeAndAskName(timeStr, customPrompt = null) {
+        state.time = timeStr;
+        goToStep(4);
+        setAssistantMessage(customPrompt || `Sehr gerne, ${state.service} am ${formatDayShort(state.day)} um ${timeStr} Uhr ist frei. Auf welchen Namen darf ich den Termin eintragen?`);
     }
 
-    // --- SPRACHEINGABE (1. WEB SPEECH API, 2. FALLBACK ÜBER /TRANSCRIBE WAV-UPLOAD) ---
+    async function confirmBookingWithName() {
+        const rawName = document.getElementById("customerNameInput").value.trim();
+        const kundenname = rawName || "App-Kunde";
+        state.customerName = kundenname;
+
+        const res = await fetch("/buchen", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                datum: state.day,
+                uhrzeit: state.time,
+                leistung: state.service || "Haarschnitt",
+                kunde: kundenname
+            })
+        });
+        const data = await res.json();
+        await loadData();
+        setAssistantMessage(data.answer);
+        if (data.status === "ok") {
+            document.getElementById("bookingConfirmation").textContent = data.answer;
+            goToStep(5);
+        }
+    }
+
+    function resetAll() {
+        state = { step: 1, category: "", service: "", day: "", time: "", customerName: "" };
+        document.getElementById("recognizedDisplay").textContent = "";
+        goToStep(1);
+    }
+
+    // --- SPRACHERKENNUNG (Web Speech API + /transcribe WAV Fallback) ---
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isRecording = false;
+    let audioContext = null;
+    let mediaStream = null;
+    let audioProcessor = null;
+    let audioSamples = [];
+    let audioSampleRate = 16000;
 
-    let fallbackAudioCtx = null;
-    let fallbackStream = null;
-    let fallbackProcessor = null;
-    let fallbackChunks = [];
-    let fallbackSampleRate = 16000;
-
-    function setMicUI(recording, customLabel = null) {
-      isRecording = recording;
-      const btn = document.getElementById("micBtn");
-      if (recording) {
-        btn.classList.add("recording");
-        btn.innerText = customLabel || "🛑 Ich höre zu... (Bitte sprechen)";
-      } else {
-        btn.classList.remove("recording");
-        btn.innerText = customLabel || "🎙 Hier tippen & sprechen";
-      }
+    function setRecordingUI(active) {
+        isRecording = active;
+        const btn = document.getElementById("micBtn");
+        const label = document.getElementById("micLabel");
+        btn.classList.toggle("recording", active);
+        label.textContent = active ? "Ich höre zu... (Tippen zum Stoppen)" : "Hier tippen & sprechen";
     }
 
     if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.lang = "de-DE";
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
+        recognition = new SpeechRecognition();
+        recognition.lang = "de-DE";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
 
-      recognition.onstart = () => setMicUI(true);
-      recognition.onend = () => setMicUI(false);
+        recognition.onstart = () => {
+            window.speechSynthesis.cancel();
+            setRecordingUI(true);
+        };
 
-      recognition.onresult = async (event) => {
-        const spokenText = event.results[0][0].transcript;
-        document.getElementById("transcriptBox").innerHTML = `Verstanden: <strong>„${spokenText}“</strong>`;
-        await sendToAI(spokenText);
-      };
+        recognition.onend = () => {
+            setRecordingUI(false);
+        };
 
-      recognition.onerror = (event) => {
-        console.error("Spracherkennungsfehler:", event.error);
-        setMicUI(false);
-        speak("Ich konnte Sie leider nicht hören. Bitte tippen Sie erneut auf den roten Knopf.");
-      };
+        recognition.onresult = async (event) => {
+            const transcript = event.results[0][0].transcript;
+            document.getElementById("recognizedDisplay").innerHTML = `Verstanden: <strong>„${transcript}“</strong>`;
+            await sendTextToBackend(transcript);
+        };
+
+        recognition.onerror = (event) => {
+            setRecordingUI(false);
+            if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+                recognition = null;
+                setAssistantMessage("Bitte erlauben Sie den Mikrofonzugriff oder tippen Sie direkt auf eine Taste.");
+            }
+        };
     }
 
-    function encodeWAV(samples, sampleRate) {
-      const buffer = new ArrayBuffer(44 + samples.length * 2);
-      const view = new DataView(buffer);
-
-      function writeString(offset, string) {
-        for (let i = 0; i < string.length; i++) {
-          view.setUint8(offset + i, string.charCodeAt(i));
+    async function toggleSpeech() {
+        if (recognition) {
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+            return;
         }
-      }
-
-      writeString(0, "RIFF");
-      view.setUint32(4, 36 + samples.length * 2, true);
-      writeString(8, "WAVE");
-      writeString(12, "fmt ");
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeString(36, "data");
-      view.setUint32(40, samples.length * 2, true);
-
-      let offset = 44;
-      for (let i = 0; i < samples.length; i++, offset += 2) {
-        const s = Math.max(-1, Math.min(1, samples[i]));
-        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-      }
-
-      return new Blob([view], { type: "audio/wav" });
+        if (isRecording) {
+            await stopFallbackRecording();
+        } else {
+            await startFallbackRecording();
+        }
     }
 
     async function startFallbackRecording() {
-      try {
-        fallbackStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        fallbackAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        fallbackSampleRate = fallbackAudioCtx.sampleRate;
-        const source = fallbackAudioCtx.createMediaStreamSource(fallbackStream);
-        fallbackProcessor = fallbackAudioCtx.createScriptProcessor(4096, 1, 1);
-        fallbackChunks = [];
+        try {
+            window.speechSynthesis.cancel();
+            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            audioSampleRate = audioContext.sampleRate;
+            const source = audioContext.createMediaStreamSource(mediaStream);
+            audioProcessor = audioContext.createScriptProcessor(4096, 1, 1);
+            audioSamples = [];
 
-        fallbackProcessor.onaudioprocess = (e) => {
-          const input = e.inputBuffer.getChannelData(0);
-          fallbackChunks.push(new Float32Array(input));
+            audioProcessor.onaudioprocess = (e) => {
+                if (!isRecording) return;
+                audioSamples.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+            };
+
+            source.connect(audioProcessor);
+            audioProcessor.connect(audioContext.destination);
+            setRecordingUI(true);
+        } catch (err) {
+            setAssistantMessage("Mikrofon konnte nicht gestartet werden. Bitte tippen Sie unten auf eine Taste.");
+        }
+    }
+
+    async function stopFallbackRecording() {
+        setRecordingUI(false);
+        if (audioProcessor) audioProcessor.disconnect();
+        if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+        if (audioContext) await audioContext.close();
+
+        const wavBlob = encodeWAV(audioSamples, audioSampleRate);
+        document.getElementById("recognizedDisplay").textContent = "Sprache wird ausgewertet...";
+
+        const formData = new FormData();
+        formData.append("file", wavBlob, "sprache.wav");
+
+        try {
+            const res = await fetch("/transcribe", { method: "POST", body: formData });
+            const data = await res.json();
+            if (data.text) {
+                document.getElementById("recognizedDisplay").innerHTML = `Verstanden: <strong>„${data.text}“</strong>`;
+            }
+            await applyBackendResponse(data);
+        } catch (e) {
+            setAssistantMessage("Entschuldigung, es gab ein Verbindungsproblem.");
+        }
+    }
+
+    function encodeWAV(chunks, sampleRate) {
+        let totalLength = chunks.reduce((acc, c) => acc + c.length, 0);
+        let buffer = new ArrayBuffer(44 + totalLength * 2);
+        let view = new DataView(buffer);
+        const writeString = (offset, str) => {
+            for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
         };
+        writeString(0, "RIFF");
+        view.setUint32(4, 36 + totalLength * 2, true);
+        writeString(8, "WAVE");
+        writeString(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(36, "data");
+        view.setUint32(40, totalLength * 2, true);
 
-        source.connect(fallbackProcessor);
-        fallbackProcessor.connect(fallbackAudioCtx.destination);
-        setMicUI(true, "🛑 Aufnahme läuft – zum Senden erneut tippen");
-      } catch (err) {
-        console.error("Mikrofon-Fehler:", err);
-        speak("Bitte erlauben Sie den Zugriff auf das Mikrofon in Ihrem Browser.");
-      }
+        let offset = 44;
+        for (let chunk of chunks) {
+            for (let i = 0; i < chunk.length; i++, offset += 2) {
+                let s = Math.max(-1, Math.min(1, chunk[i]));
+                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+        }
+        return new Blob([view], { type: "audio/wav" });
     }
 
-    async function stopFallbackRecordingAndTranscribe() {
-      setMicUI(false, "⏳ Sprache wird ausgewertet...");
-      if (fallbackProcessor) fallbackProcessor.disconnect();
-      if (fallbackStream) fallbackStream.getTracks().forEach(t => t.stop());
-      if (fallbackAudioCtx) await fallbackAudioCtx.close();
-
-      const totalLength = fallbackChunks.reduce((acc, arr) => acc + arr.length, 0);
-      const merged = new Float32Array(totalLength);
-      let offset = 0;
-      for (const chunk of fallbackChunks) {
-        merged.set(chunk, offset);
-        offset += chunk.length;
-      }
-
-      const wavBlob = encodeWAV(merged, fallbackSampleRate);
-      const formData = new FormData();
-      formData.append("file", wavBlob, "aufnahme.wav");
-
-      try {
-        const res = await fetch("/transcribe", {
-          method: "POST",
-          body: formData
-        });
-        const data = await res.json();
-        setMicUI(false);
-
-        if (data.text) {
-          document.getElementById("transcriptBox").innerHTML = `Verstanden: <strong>„${data.text}“</strong>`;
-          await sendToAI(data.text);
-        } else if (data.answer) {
-          speak(data.answer);
+    async function sendTextToBackend(text) {
+        try {
+            const res = await fetch("/ask-text", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    frage: text,
+                    aktuelle_kategorie: state.category,
+                    aktuelle_leistung: state.service,
+                    aktueller_tag: state.day,
+                    aktuelle_uhrzeit: state.time,
+                    aktueller_schritt: state.step
+                })
+            });
+            const data = await res.json();
+            await applyBackendResponse(data);
+        } catch (err) {
+            setAssistantMessage("Entschuldigung, es gab ein Verbindungsproblem.");
         }
-      } catch (err) {
-        console.error("Fehler bei /transcribe:", err);
-        setMicUI(false);
-        speak("Entschuldigung, die Sprachübertragung ist fehlgeschlagen.");
-      }
     }
 
-    document.getElementById("micBtn").addEventListener("click", async () => {
-      window.speechSynthesis.cancel();
+    async function applyBackendResponse(data) {
+        const ui = data.ui_data || {};
 
-      if (recognition) {
-        if (isRecording) {
-          recognition.stop();
-        } else {
-          recognition.start();
+        if (ui.gebucht) {
+            await loadData();
+            setAssistantMessage(data.answer);
+            document.getElementById("bookingConfirmation").textContent = data.answer;
+            goToStep(5);
+            return;
         }
-        return;
-      }
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert("Ihr Browser unterstützt leider keine Mikrofonaufnahme.");
-        return;
-      }
+        if (ui.kategorie) state.category = ui.kategorie;
+        if (ui.leistung) state.service = ui.leistung;
+        if (ui.tag) state.day = ui.tag;
+        if (ui.uhrzeit) state.time = ui.uhrzeit;
 
-      if (!isRecording) {
-        await startFallbackRecording();
-      } else {
-        await stopFallbackRecordingAndTranscribe();
-      }
-    });
-
-    async function sendToAI(userText) {
-      try {
-        const res = await fetch("/ask-text", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            frage: userText,
-            aktuelle_kategorie: state.kategorie,
-            aktuelle_leistung: state.leistung,
-            aktueller_tag: state.tag,
-            aktueller_schritt: state.step
-          })
-        });
-        const data = await res.json();
-
-        if (data.status === "ok" && data.ui_data) {
-          const ui = data.ui_data;
-
-          if (ui.kategorie) {
-            state.kategorie = ui.kategorie;
-          }
-          if (ui.leistung) {
-            state.leistung = ui.leistung;
-          }
-          if (ui.tag) {
-            state.tag = ui.tag;
-          }
-
-          if (ui.gebucht) {
-            await ladeSalonDaten();
-            document.getElementById("bookingSummary").innerText = data.answer;
-            goToStep(4, true);
-          } else if (state.leistung) {
-            goToStep(3, true);
-          } else if (state.kategorie) {
-            goToStep(2, true);
-          }
-
-          if (data.answer) {
-            speak(data.answer);
-          }
-        } else if (data.answer) {
-          speak(data.answer);
+        if (state.service && state.day && state.time) {
+            selectTimeAndAskName(state.time, data.answer);
+            return;
         }
-      } catch (err) {
-        console.error("API Fehler:", err);
-        speak("Entschuldigung, es gab ein Verbindungsproblem.");
-      }
+
+        if (state.service) {
+            goToStep(3);
+            if (state.day) {
+                renderDays();
+                renderTimes(state.day, ui.freie_zeiten);
+            }
+            setAssistantMessage(data.answer);
+            return;
+        }
+
+        if (state.category) {
+            selectCategory(state.category, data.answer);
+            return;
+        }
+
+        setAssistantMessage(data.answer || "Bitte wählen Sie: Nummer 1 für Damen, oder Nummer 2 für Herren.");
     }
 
-    init();
-  </script>
+    loadData();
+</script>
 </body>
 </html>
