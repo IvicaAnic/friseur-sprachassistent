@@ -13,7 +13,6 @@ from zoneinfo import ZoneInfo
 
 app = FastAPI()
 
-# API-Key aus Umgebungsvariablen (GEMINI_API_KEY oder GOOGLE_API_KEY) auslesen
 API_KEY = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
 API_KEY_SOURCE = (
     "GEMINI_API_KEY"
@@ -24,6 +23,7 @@ client = genai.Client(api_key=API_KEY) if API_KEY else genai.Client()
 
 DB_FILE = "termine.json"
 WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+AKTUELLE_MODELLE = ["gemini-3.5-flash-lite", "gemini-3.0-flash"]
 
 # --- 1. DATENBANK-VERWALTUNG (JSON) ---
 
@@ -51,7 +51,6 @@ def lade_daten():
         speichere_daten(daten)
     with open(DB_FILE, "r", encoding="utf-8") as f:
         daten = json.load(f)
-    # Abwärtskompatibilität falls alte termine.json ohne "kategorie" existiert
     for l in daten.get("leistungen", []):
         if "kategorie" not in l:
             l["kategorie"] = "Herren" if ("Herren" in l["name"] or "Bart" in l["name"]) else "Damen"
@@ -94,7 +93,6 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
     text = anfrage.frage.strip().lower()
     kat = anfrage.aktuelle_kategorie
 
-    # Wenn Datum oder konkrete Uhrzeit erwähnt wird, an Gemini übergeben
     zeit_woerter = [
         "heute", "morgen", "übermorgen", "montag", "dienstag", "mittwoch",
         "donnerstag", "freitag", "samstag", "uhr", "ja", "nehme", "buchen", "passt"
@@ -102,7 +100,6 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
     if any(w in text for w in zeit_woerter) or re.search(r"([01]?\d|2[0-3]):[0-5]\d", text):
         return None
 
-    # Direkte Leistungserkennung (inkl. typischer Spracherkennungs-Varianten)
     leistung_treffer = None
     kategorie_treffer = kat
 
@@ -125,7 +122,6 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
         leistung_treffer = "Bartpflege"
         kategorie_treffer = "Herren"
 
-    # Nummern-Erkennung in Schritt 2 (3, 4, 5)
     if not leistung_treffer and (anfrage.aktueller_schritt == 2 or kat in ["Damen", "Herren"]):
         if re.search(r"(3|drei)", text):
             leistung_treffer = "Damenhaarschnitt & Föhnen" if kat == "Damen" else "Herrenhaarschnitt"
@@ -148,7 +144,6 @@ def schnelle_vorverarbeitung(anfrage: TextAnfrage, daten: dict) -> dict | None:
             }
         }
 
-    # Kategorie-Erkennung (1 / Damen, 2 / Herren)
     if re.search(r"(1|eins|damen|frau|frauen)", text):
         return {
             "status": "ok",
@@ -185,7 +180,6 @@ def verarbeite_kundenwunsch(anfrage: TextAnfrage) -> dict:
     user_text = anfrage.frage.strip()
     daten = lade_daten()
 
-    # 1. Zuerst schnelle lokale Erkennung prüfen
     lokal = schnelle_vorverarbeitung(anfrage, daten)
     if lokal is not None:
         return lokal
@@ -232,11 +226,10 @@ Deine Aufgaben:
 7. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen, damit die Sprachausgabe flüssig und natürlich vorliest.
 """
 
-    modelle = ["gemini-2.5-flash", "gemini-2.0-flash"]
     ergebnis = None
     letzter_fehler = ""
 
-    for modell in modelle:
+    for modell in AKTUELLE_MODELLE:
         for versuch in range(2):
             try:
                 response = client.models.generate_content(
@@ -321,7 +314,7 @@ async def health_check():
     gemini_fehler = None
     modell_genutzt = None
 
-    for modell in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+    for modell in AKTUELLE_MODELLE:
         try:
             res = client.models.generate_content(
                 model=modell,
