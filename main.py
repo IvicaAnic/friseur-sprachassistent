@@ -26,12 +26,12 @@ def lade_daten():
         daten = {
             "oeffnungszeiten": ["09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00"],
             "leistungen": [
-                {"name": "Damenhaarschnitt & Föhnen", "dauer_min": 45, "preis": "42 Euro"},
-                {"name": "Färben & Schneiden", "dauer_min": 90, "preis": "75 Euro"},
-                {"name": "Waschen & Legen", "dauer_min": 30, "preis": "28 Euro"},
-                {"name": "Herrenhaarschnitt", "dauer_min": 30, "preis": "25 Euro"},
-                {"name": "Herrenhaarschnitt & Bartpflege", "dauer_min": 45, "preis": "38 Euro"},
-                {"name": "Bartpflege", "dauer_min": 20, "preis": "15 Euro"}
+                {"name": "Damenhaarschnitt & Föhnen", "kategorie": "Damen", "dauer_min": 45, "preis": "42 Euro"},
+                {"name": "Färben & Schneiden", "kategorie": "Damen", "dauer_min": 90, "preis": "75 Euro"},
+                {"name": "Waschen & Legen", "kategorie": "Damen", "dauer_min": 30, "preis": "28 Euro"},
+                {"name": "Herrenhaarschnitt", "kategorie": "Herren", "dauer_min": 30, "preis": "25 Euro"},
+                {"name": "Herrenhaarschnitt & Bartpflege", "kategorie": "Herren", "dauer_min": 45, "preis": "38 Euro"},
+                {"name": "Bartpflege", "kategorie": "Herren", "dauer_min": 20, "preis": "15 Euro"}
             ],
             "gebuchte_termine": [
                 {"datum": heute, "uhrzeit": "10:00", "leistung": "Herrenhaarschnitt", "kunde": "Herr Müller"},
@@ -52,6 +52,7 @@ def speichere_daten(daten):
 
 class FriseurAntwort(BaseModel):
     antwort_text: str
+    erkannte_kategorie: str
     erkannte_leistung: str
     erkannter_tag: str
     vorgeschlagene_zeiten: list[str]
@@ -61,6 +62,10 @@ class FriseurAntwort(BaseModel):
 
 class TextAnfrage(BaseModel):
     frage: str
+    aktuelle_kategorie: str = ""
+    aktuelle_leistung: str = ""
+    aktueller_tag: str = ""
+    aktueller_schritt: int = 1
 
 class ManuelleBuchung(BaseModel):
     datum: str
@@ -70,7 +75,13 @@ class ManuelleBuchung(BaseModel):
 
 # --- 3. GEMINI LOGIK & AUTOMATISCHE BUCHUNG ---
 
-def verarbeite_kundenwunsch(user_text: str) -> dict:
+def verarbeite_kundenwunsch(
+    user_text: str,
+    aktuelle_kategorie: str = "",
+    aktuelle_leistung: str = "",
+    aktueller_tag: str = "",
+    aktueller_schritt: int = 1
+) -> dict:
     jetzt = datetime.now(ZoneInfo("Europe/Berlin"))
     wochentag = WOCHENTAGE[jetzt.weekday()]
     heute_str = f"{wochentag}, {jetzt.strftime('%Y-%m-%d (%d.%m.%Y), %H:%M')} Uhr"
@@ -94,24 +105,47 @@ def verarbeite_kundenwunsch(user_text: str) -> dict:
     prompt = f"""Du bist ein sehr freundlicher, geduldiger Sprachassistent für einen Friseursalon. Deine Kunden sind oft ältere Menschen.
 Aktuelles Datum und Uhrzeit: {heute_str}.
 
+Bisheriger Stand in der App:
+- Aktueller Schritt: {aktueller_schritt} (1=Kategorie Damen/Herren, 2=Leistung, 3=Tag & Uhrzeit)
+- Bisher gewählte Kategorie: "{aktuelle_kategorie}"
+- Bisher gewählte Leistung: "{aktuelle_leistung}"
+- Bisher gewählter Tag: "{aktueller_tag}"
+
 Verfügbare Friseur-Leistungen:
 {json.dumps(daten["leistungen"], ensure_ascii=False)}
 
 Aktuelle Terminübersicht (nächste 7 Tage):
 {chr(10).join(kalender_status)}
 
-Deine Aufgaben:
-1. Analysiere die Aussage des Kunden: "{user_text}"
-2. Wenn der Kunde noch keine Leistung genannt hat, frage freundlich danach.
-3. Wenn Leistung und Tag klar sind, schlage in 'antwort_text' maximal 3 freie Uhrzeiten vor und liste dieselben Uhrzeiten in 'vorgeschlagene_zeiten' (z.B. ["09:00", "11:00"]).
-4. Wenn der Kunde einem konkreten Termin zustimmt (z.B. "Ja, 11 Uhr passt", "Nehme ich", "Bitte buchen"), setze 'buchung_bestaetigt' auf true, trage 'erkannter_tag' (YYYY-MM-DD), 'gebuchte_uhrzeit' (HH:MM) und 'erkannte_leistung' ein, und bestätige die Buchung herzlich.
+Neue Sprach-Eingabe des Kunden (kann kleine Hörfehler der Spracherkennung enthalten, z.B. "Tränen" statt "Föhnen"):
+"{user_text}"
+
+Deine Aufgaben (halte dich strikt an diese Logik):
+1. Interpretiere die Aussage des Kunden großzügig (auch bei Hörfehlern wie "Damen Haarschnitt Tränen" -> "Damenhaarschnitt & Föhnen").
+2. Übernimm bereits bekannte Werte aus dem bisherigen Stand, falls der Kunde sie nicht ändert.
+3. Kategorien & Nummern-Logik:
+   - Wenn der Kunde "1", "eins", "Damen" oder eine Damen-Leistung nennt: setze 'erkannte_kategorie' auf "Damen".
+   - Wenn der Kunde "2", "zwei", "Herren" oder eine Herren-Leistung nennt: setze 'erkannte_kategorie' auf "Herren".
+   - Wenn Kategorie "Damen" aktiv ist und der Kunde "3" oder "drei" sagt -> 'erkannte_leistung' = "Damenhaarschnitt & Föhnen".
+   - Wenn Kategorie "Damen" aktiv ist und der Kunde "4" oder "vier" sagt -> 'erkannte_leistung' = "Färben & Schneiden".
+   - Wenn Kategorie "Damen" aktiv ist und der Kunde "5" oder "fünf" sagt -> 'erkannte_leistung' = "Waschen & Legen".
+   - Wenn Kategorie "Herren" aktiv ist und der Kunde "3" oder "drei" sagt -> 'erkannte_leistung' = "Herrenhaarschnitt".
+   - Wenn Kategorie "Herren" aktiv ist und der Kunde "4" oder "vier" sagt -> 'erkannte_leistung' = "Herrenhaarschnitt & Bartpflege".
+   - Wenn Kategorie "Herren" aktiv ist und der Kunde "5" oder "fünf" sagt -> 'erkannte_leistung' = "Bartpflege".
+   - Wenn der Kunde die Leistung direkt beim Namen nennt (z.B. "Damenhaarschnitt und Föhnen" oder "Bartpflege"), trage den exakten Namen aus der Leistungsliste direkt in 'erkannte_leistung' ein (auch wenn er noch in Schritt 1 war!).
+4. Dialog-Steuerung:
+   - Wenn weder Kategorie noch Leistung bekannt sind: Frage nach Nummer 1 für Damen oder Nummer 2 für Herren.
+   - Wenn Kategorie bekannt ist, aber noch KEINE Leistung ('erkannte_leistung' ist leer): Nenne die drei passenden Leistungen mit ihren Nummern (3, 4, 5).
+   - Wenn 'erkannte_leistung' bekannt ist, aber noch KEIN Tag ('erkannter_tag' ist leer): Bestätige kurz die gewählte Leistung und frage freundlich, welcher Tag (z. B. heute, morgen oder ein Wochentag) passt.
+   - Wenn 'erkannte_leistung' und 'erkannter_tag' (Format YYYY-MM-DD) bekannt sind: Liste alle verfügbaren freien Uhrzeiten dieses Tages in 'vorgeschlagene_zeiten' auf (z.B. ["09:00", "11:00", "15:00"]) und nenne maximal 3 davon freundlich in 'antwort_text'.
+   - Wenn der Kunde eine Uhrzeit auswählt oder bestätigt (z.B. "11 Uhr", "nehme ich", "ja bitte"): Setze 'buchung_bestaetigt' auf true, fülle 'erkannter_tag', 'gebuchte_uhrzeit' (HH:MM) und 'erkannte_leistung' aus und bestätige den Termin herzlich.
 5. WICHTIG für 'antwort_text': Verwende KEINE Sternchen (*), Rauten (#) oder Aufzählungszeichen, damit die Sprachausgabe flüssig und natürlich vorliest.
 """
 
     for versuch in range(2):
         try:
             response = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
+                model="gemini-2.5-flash",
                 contents=prompt,
                 config={
                     "response_mime_type": "application/json",
@@ -122,12 +156,12 @@ Deine Aufgaben:
             break
         except Exception as e:
             if "429" in str(e) and versuch == 0:
-                time.sleep(5)
+                time.sleep(3)
                 continue
             return {
                 "status": "error",
                 "text": user_text,
-                "answer": "Entschuldigung, es gibt gerade eine kurze Störung. Bitte versuchen Sie es in ein paar Sekunden noch einmal.",
+                "answer": "Entschuldigung, es gibt gerade eine kurze Störung. Bitte versuchen Sie es noch einmal oder tippen Sie unten auf eine Taste.",
                 "ui_data": {}
             }
 
@@ -135,7 +169,7 @@ Deine Aufgaben:
         neuer_termin = {
             "datum": ergebnis["erkannter_tag"],
             "uhrzeit": ergebnis["gebuchte_uhrzeit"],
-            "leistung": ergebnis.get("erkannte_leistung") or "Haarschnitt",
+            "leistung": ergebnis.get("erkannte_leistung") or aktuelle_leistung or "Haarschnitt",
             "kunde": ergebnis.get("kundenname") or "Sprach-Kunde"
         }
         
@@ -148,7 +182,7 @@ Deine Aufgaben:
             daten["gebuchte_termine"].append(neuer_termin)
             speichere_daten(daten)
         else:
-            ergebnis["antwort_text"] = f"Entschuldigung, der Termin um {neuer_termin['uhrzeit']} Uhr wurde gerade eben vergeben. Bitte wählen Sie eine andere freie Uhrzeit."
+            ergebnis["antwort_text"] = f"Entschuldigung, der Termin um {neuer_termin['uhrzeit']} Uhr ist leider schon vergeben. Bitte wählen Sie eine andere freie Uhrzeit."
             ergebnis["buchung_bestaetigt"] = False
 
     return {
@@ -156,10 +190,12 @@ Deine Aufgaben:
         "text": user_text,
         "answer": ergebnis.get("antwort_text", ""),
         "ui_data": {
+            "kategorie": ergebnis.get("erkannte_kategorie", ""),
             "leistung": ergebnis.get("erkannte_leistung", ""),
             "tag": ergebnis.get("erkannter_tag", ""),
             "freie_zeiten": ergebnis.get("vorgeschlagene_zeiten", []),
-            "gebucht": ergebnis.get("buchung_bestaetigt", False)
+            "gebucht": ergebnis.get("buchung_bestaetigt", False),
+            "gebuchte_uhrzeit": ergebnis.get("gebuchte_uhrzeit", "")
         }
     }
 
@@ -192,7 +228,7 @@ async def manuell_buchen(buchung: ManuelleBuchung):
     if bereits_belegt:
         return {"status": "error", "answer": "Dieser Termin ist leider schon vergeben."}
         
-    daten["gebuchte_termine"].append(buchung.dict())
+    daten["gebuchte_termine"].append(buchung.model_dump())
     speichere_daten(daten)
     return {
         "status": "ok",
@@ -214,7 +250,13 @@ async def termin_stornieren(datum: str, uhrzeit: str):
 async def ask_text_endpoint(anfrage: TextAnfrage):
     if not anfrage.frage.strip():
         return {"status": "error", "text": "", "answer": "Bitte sagen oder schreiben Sie Ihren Wunsch."}
-    return verarbeite_kundenwunsch(anfrage.frage.strip())
+    return verarbeite_kundenwunsch(
+        anfrage.frage.strip(),
+        anfrage.aktuelle_kategorie,
+        anfrage.aktuelle_leistung,
+        anfrage.aktueller_tag,
+        anfrage.aktueller_schritt
+    )
 
 @app.post("/transcribe")
 async def transcribe_and_answer(file: UploadFile = File(...)):
@@ -239,4 +281,7 @@ async def transcribe_and_answer(file: UploadFile = File(...)):
             "answer": f"Es gab ein technisches Problem bei der Spracherkennung: {e}"
         }
 
-    return verarbeite_kundenwunsch(user_text)
+    return {
+        "status": "transcribed",
+        "text": user_text
+    }
